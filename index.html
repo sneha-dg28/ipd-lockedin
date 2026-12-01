@@ -286,6 +286,7 @@ table.raw{width:100%;border-collapse:collapse;font-size:13px}.raw th,.raw td{tex
 .login{width:100%;min-height:100vh;min-height:100dvh;max-width:440px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top)) 24px 32px;display:flex;flex-direction:column;justify-content:center;gap:18px;text-align:center;align-items:center}
 .login h1{font-size:clamp(34px,9vw,44px)}
 .login .stack{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:8px}
+.signin{width:100%;text-align:left}.signin .caption{text-align:center}
 .invite-note{display:flex;gap:10px;align-items:center;background:var(--coin-soft);padding:12px 14px;border-radius:var(--r-md);font-weight:600;text-align:left}
 
 /* ---------- explainer ---------- */
@@ -391,10 +392,12 @@ table.raw{width:100%;border-collapse:collapse;font-size:13px}.raw th,.raw td{tex
 // winner takes all under 4 people, 45/35/20 podium at 4+, ties split, debts
 // netted between friends and settled outside the app.
 const MIN = 60000, HOUR = 60 * MIN;
-const ME = { uid: 'demo-you', name: 'Riya', email: 'riya@umich.edu' };
+const ME = { uid: 'demo-you', name: 'Riya', email: '' };
 const FRIENDS = { maya: 'Maya', omar: 'Omar', nora: 'Nora', leo: 'Leo' };
 
-function createDemo() {
+function createDemo(name) {
+  // The person trying the demo signs in with just a first name; it shows up everywhere.
+  ME.name = String(name || '').trim().slice(0, 24) || 'Riya';
   const now = Date.now();
   const person = (key, extra = {}) => ({ uid: 'demo-' + key, name: FRIENDS[key], email: key + '@umich.edu', initialReceived: true, finalReceived: false, contribution: 500, totalMs: null, ...extra });
   const you = (extra = {}) => ({ uid: ME.uid, name: ME.name, email: ME.email, initialReceived: true, finalReceived: false, contribution: 500, totalMs: null, ...extra });
@@ -425,7 +428,7 @@ function createDemo() {
   past2.results = score(past2);
 
   const db = {
-    profile: { name: ME.name, email: ME.email, pass: false, platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: ['nora@umich.edu', 'leo@umich.edu', 'maya@umich.edu'] },
+    profile: { name: ME.name, email: ME.email, pass: false, platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: ['Nora', 'Leo', 'Maya'] },
     pots: [running, past, past2],
     // Ledger: one entry per debt a lock-in created. status: open → paid (reported, awaiting confirm) → settled.
     ledger: [],
@@ -529,15 +532,16 @@ function createDemo() {
     switch (op) {
       case 'list': return snapshot();
       case 'create': {
-        const emails = [...new Set(String(data.emails || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean))];
+        // In the demo, friends are typed by name (an email also works).
+        const nice = e => (e.includes('@') ? e.split('@')[0].replace(/[._-]+/g, ' ') : e).trim().replace(/\s+/g, ' ').replace(/(^|\s)\S/g, c => c.toUpperCase());
+        const emails = [...new Map(String(data.emails || '').split(',').map(e => e.trim()).filter(Boolean).map(e => [nice(e).toLowerCase(), e])).values()];
         if (!emails.length || emails.length > 9) fail('Invite 1 to 9 friends.');
         const t = Date.now(), mins = data.durationMinutes || 480, id = 'demo-' + Math.random().toString(16).slice(2, 10);
         const code = Array.from({ length: 10 }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
-        const nice = e => e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-        const members = [{ uid: ME.uid, name: ME.name, email: ME.email, initialReceived: !!db.profile.lastDataAt, finalReceived: false }, ...emails.map(e => ({ uid: null, name: nice(e), email: e, initialReceived: false, finalReceived: false }))];
+        const members = [{ uid: ME.uid, name: ME.name, email: ME.email, initialReceived: !!db.profile.lastDataAt, finalReceived: false }, ...emails.map(e => ({ uid: null, name: nice(e), email: e.includes('@') ? e : '', initialReceived: false, finalReceived: false }))];
         const p = { id, code, name: data.name || 'Study crew', targetPot: data.targetPot, phase: 'enrolling', createdAt: t, joinUntil: t + 15 * MIN, start: t + 15 * MIN, end: t + mins * MIN, members, plan: {} };
         db.pots.unshift(p);
-        db.profile.recentEmails = [...emails, ...db.profile.recentEmails].filter((e, i, a) => a.indexOf(e) === i).slice(0, 3);
+        db.profile.recentEmails = [...emails.map(nice), ...db.profile.recentEmails].filter((e, i, a) => a.findIndex(x => x.toLowerCase() === e.toLowerCase()) === i).slice(0, 3);
         return { id };
       }
       case 'join': {
@@ -600,6 +604,7 @@ const APPS = ['TikTok', 'Instagram', 'Snapchat', 'X', 'Mail'];
 const STAKES = [100, 200, 500, 1000, 2000];
 const SEEN_KEY = 'lockedin.seenExplainer';
 const REVEALED_KEY = 'lockedin.revealed';
+const NAME_KEY = 'lockedin.demoName';
 
 function startApp(env) {
   const root = document.querySelector('#app');
@@ -772,7 +777,8 @@ function startApp(env) {
     return `<section class="login">${wordmark('big')}
       <h1>Let’s lock in with friends.</h1>
       ${state.invited ? `<p class="invite-note">${coin('sm')} A friend invited you to a lock-in. Sign in to see it.</p>` : '<p class="muted">Phones down. Stakes up. Most focused wins.</p>'}
-      <div class="stack">${env.mode === 'demoOnly' ? '' : btn('Continue with Google', 'signIn', 'primary wide')}${btn(env.mode === 'demoOnly' ? 'Start the demo' : 'Try the demo', 'demo', env.mode === 'demoOnly' ? 'primary wide' : 'secondary wide')}</div>
+      ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What should your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Sign in</button><p class="caption">Demo: no account is created and nothing leaves this page.</p></form>`
+        : `<div class="stack">${btn('Continue with Google', 'signIn', 'primary wide')}${btn('Try the demo', 'demo', 'secondary wide')}</div>`}
       ${err()}<button type="button" class="link" data-action="exReplay">How it works</button></section>`;
   }
 
@@ -827,9 +833,9 @@ function startApp(env) {
       body = `<h1>Who’s locking in?</h1><p class="muted">Pick friends from the same class or study group. Up to 9 friends.</p>
         <form id="crewForm" class="card form" novalidate>
           <label for="groupName">Name your crew</label><input id="groupName" name="name" maxlength="48" placeholder="Orgo study crew" value="${esc(d.name)}" autocomplete="off">
-          <fieldset><legend>Friends’ emails</legend>
+          <fieldset><legend>${state.demo ? 'Your friends' : 'Friends’ emails'}</legend>
           <div class="you-row">${avatar(myName(), 'sm')}<span>${esc(myName())} <span class="caption">(you)</span></span></div>
-          ${d.emails.map((e, i) => `<div class="email-row"><label class="sr" for="friend${i}">Friend ${i + 1}</label><input id="friend${i}" name="friendEmail" type="email" inputmode="email" autocomplete="off" placeholder="friend@umich.edu" value="${esc(e)}">${d.emails.length > 1 ? `<button type="button" class="icon-btn" data-action="removeFriend" data-index="${i}" aria-label="Remove friend ${i + 1}">${icon('x')}</button>` : ''}</div>`).join('')}
+          ${d.emails.map((e, i) => `<div class="email-row"><label class="sr" for="friend${i}">Friend ${i + 1}</label>${state.demo ? `<input id="friend${i}" name="friendEmail" type="text" autocomplete="off" autocapitalize="words" maxlength="24" placeholder="Friend’s name" value="${esc(e)}">` : `<input id="friend${i}" name="friendEmail" type="email" inputmode="email" autocomplete="off" placeholder="friend@umich.edu" value="${esc(e)}">`}${d.emails.length > 1 ? `<button type="button" class="icon-btn" data-action="removeFriend" data-index="${i}" aria-label="Remove friend ${i + 1}">${icon('x')}</button>` : ''}</div>`).join('')}
           ${d.emails.length < 9 ? btn(icon('plus') + 'Add a friend', 'addFriend', 'ghost small') : ''}</fieldset>
           ${recent.length ? `<p class="caption">Recent friends</p><div class="chips">${recent.slice(0, 6).map(e => btn(esc(e), 'recentFriend', 'chip-btn', `data-email="${esc(e)}"`)).join('')}</div>` : ''}
           <p class="caption">You’ll also get a join code and a link to drop in your group chat.</p>
@@ -984,7 +990,7 @@ function startApp(env) {
   function profile() {
     const prof = state.data.profile;
     const item = (label, action, ic, extra = '', note = '') => `<button type="button" class="menu-item" data-action="${action}" ${extra}>${icon(ic)}<span class="grow">${label}${note ? `<span class="caption">${note}</span>` : ''}</span>${icon('chev', 'muted')}</button>`;
-    return `<section class="profile-head">${avatar(myName(), 'lg')}<div><h1>${esc(myName())}</h1><p class="muted">${esc(prof.email || state.user.email || '')}</p></div></section>
+    return `<section class="profile-head">${avatar(myName(), 'lg')}<div><h1>${esc(myName())}</h1><p class="muted">${esc(prof.email || state.user.email || (state.demo ? 'Demo account' : ''))}</p></div></section>
       ${env.features?.pass !== false && state.demo ? `<section class="pass-card ${prof.pass ? 'has' : ''}">${coin('lg')}<div class="grow"><strong>${prof.pass ? 'Semester pass active' : 'Semester pass'}</strong><span>${prof.pass ? 'Unlimited lock-ins and friends.' : 'First lock-in free. Then $9.99 for the semester.'}</span></div>${prof.pass ? '' : btn('Get it', 'openPass', 'gold small')}</section>` : ''}
       <div class="menu">${item('Set up your phone', 'go', 'phone', 'data-page="setup"', prof.lastDataAt ? 'Last data ' + stamp(prof.lastDataAt) : 'Needed before your first lock-in')}
       ${item('Your raw data', 'openData', 'data', '', 'Kept 7 days, only you can see it')}
@@ -1083,7 +1089,7 @@ function startApp(env) {
   function go(page) { state.page = page; state.error = ''; if (page !== 'collector') state.collector = state.collector && page === 'setup' ? null : state.collector; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
   function toast(msg) { const el = document.querySelector('#toast'); if (!el) return; el.textContent = msg; el.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => el.className = '', 3500); }
   async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast('Couldn’t copy. Select the text and copy it instead.'); } }
-  function enterDemo() { state.demoApi = createDemo(); state.demo = true; state.user = state.demoApi.user; state.data = state.demoApi.snapshot(); state.page = 'home'; state.potId = null; state.error = ''; store.set(SEEN_KEY, '1'); render(); window.scrollTo(0, 0); }
+  function enterDemo(name) { state.demoApi = createDemo(typeof name === 'string' ? name : ''); state.demo = true; state.user = state.demoApi.user; state.data = state.demoApi.snapshot(); state.page = 'home'; state.potId = null; state.error = ''; store.set(SEEN_KEY, '1'); render(); window.scrollTo(0, 0); }
   function startCreate() {
     if (owes().length) { state.error = ''; go('settle'); toast('Settle up first, then start your next lock-in.'); return; }
     state.draft = newDraft(); state.step = 1; go('create');
@@ -1104,7 +1110,7 @@ function startApp(env) {
       go: () => go(el.dataset.page), exNext: () => moveSlide(1), exGo: () => { state.slide = +el.dataset.i; render(); }, exSkip: finishExplainer, exDone: finishExplainer,
       exReplay: () => { state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = 'explainer'; render(); window.scrollTo(0, 0); },
       tryApp: () => { state.tryMinutes += 3; state.tryApp = el.dataset.app; render(); },
-      demo: enterDemo, demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = 'login'; if (env.mode === 'demoOnly') enterDemo(); else render(); },
+      demo: () => enterDemo(), demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
       exitDemo: () => { state.demo = false; state.demoApi = null; state.user = env.auth?.currentUser() || null; state.data = null; state.page = 'home'; render(); if (state.user) work(() => refresh()); },
       demoAdvance: () => { state.demoApi.advance(state.potId); state.data = state.demoApi.snapshot(); render(); },
       closeModal: () => { state.modal = null; render(); }, openPass: () => { state.modal = 'pass'; render(); },
@@ -1154,11 +1160,12 @@ function startApp(env) {
     ev.preventDefault(); const f = ev.target;
     if (f.id === 'crewForm') {
       saveCrewForm(); const emails = state.draft.emails.map(e => e.trim()).filter(Boolean);
-      const bad = emails.find(e => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
-      state.error = !emails.length ? 'Add at least one friend’s email.' : bad ? `“${bad}” doesn’t look like an email.` : new Set(emails.map(e => e.toLowerCase())).size !== emails.length ? 'That friend is on the list twice.' : '';
+      const bad = state.demo ? null : emails.find(e => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+      state.error = !emails.length ? (state.demo ? 'Add at least one friend.' : 'Add at least one friend’s email.') : bad ? `“${bad}” doesn’t look like an email.` : new Set(emails.map(e => e.toLowerCase())).size !== emails.length ? 'That friend is on the list twice.' : '';
       if (!state.error) { state.step = 2; window.scrollTo(0, 0); }
       render(); return;
     }
+    if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n); return; }
     if (f.id === 'joinForm') { const code = new FormData(f).get('code'); await work(async () => { const r = await api('join', { code }); state.potId = r.id; await refresh(); state.page = 'lockin'; }); }
   });
 
@@ -1175,7 +1182,7 @@ function startApp(env) {
   setInterval(() => { if (state.user && !state.demo && !state.busy && document.visibilityState === 'visible') refresh(true).then(() => { if (!['create', 'join', 'collector', 'setup', 'rawData'].includes(state.page) && !state.modal) render(); }).catch(() => {}); }, 30000);
   window.addEventListener('online', () => { state.offline = false; if (state.user && !state.demo) refresh().catch(() => {}); });
   window.addEventListener('offline', () => { state.offline = true; render(); });
-  if (env.mode === 'demoOnly') { if (store.get(SEEN_KEY)) enterDemo(); else render(); } else render();
+  render();
   return { state, render };
 }
 

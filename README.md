@@ -5,7 +5,7 @@ Demo website for product launch
 
 Live demo: https://sneha-dg28.github.io/ipd-lockedin/
 
-A clickable demo with sample friends and sample data: a 5-screen walkthrough, then start a lock-in, watch it run, see the podium and settle up. Nothing is tracked, nobody signs in, and no money moves.
+A looks-like, works-like prototype: a 5-screen walkthrough, then sign in with your first name and the whole app is yours. Start a lock-in with your own friends' names, watch them join, skip ahead to the podium, and settle up. Nothing is tracked, no account is created, and no money moves.
 
 Built for Integrated Product Development (IPD), University of Michigan, Fall 2026.
 
