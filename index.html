@@ -319,28 +319,37 @@ table.raw{width:100%;border-collapse:collapse;font-size:13px}.raw th,.raw td{tex
 .seg .on{fill:#85bb65;filter:drop-shadow(0 0 3px #85bb65aa)}.seg .off{fill:#85bb65;opacity:.08}
 .ampm{font:700 10px/1 var(--font-sans);color:#85bb65;letter-spacing:.06em;margin-top:2px}
 
-/* slide 2: study table seen from above, phones face down in the middle */
-.art-crew{padding:18px}
-.table{position:relative;width:min(300px,88%);aspect-ratio:1.15;border-radius:28px;background:#e8dcc0;box-shadow:inset 0 -6px 0 #d4c49f,0 18px 34px -12px #000b}
-.seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px}
-.seat .avatar{width:52px;height:52px;font-size:17px;border-color:#e8dcc0}
-.seat .caption{color:#0f2a1c;font-weight:700}
-.seat .book{width:46px;height:30px;border-radius:4px;background:#fbfaf4;box-shadow:inset 23px 0 0 -22px #d8d3c0,0 2px 0 #c9b98f}
-.seat.s0{top:-22px;left:16%}.seat.s1{top:-22px;right:16%}
-.seat.s2{bottom:-14px;left:16%;flex-direction:column-reverse}.seat.s3{bottom:-14px;right:16%;flex-direction:column-reverse}
-.seat.s0 .caption,.seat.s1 .caption{order:-1;position:absolute;top:-20px;color:var(--on-greenback)}
-.seat.s2 .caption,.seat.s3 .caption{position:absolute;bottom:-20px;color:var(--on-greenback)}
-.pile{position:absolute;left:50%;top:50%;width:84px;height:84px;transform:translate(-50%,-50%);display:grid;place-items:center}
-.facedown{position:absolute;width:30px;height:56px;border-radius:7px;background:#0c1d14;box-shadow:0 3px 6px -2px #0009,inset 0 0 0 2px #1d5236}
-.facedown.p0{transform:rotate(-24deg) translate(-8px,-2px)}.facedown.p1{transform:rotate(14deg) translate(8px,-4px)}.facedown.p2{transform:rotate(-6deg) translate(-2px,6px)}.facedown.p3{transform:rotate(32deg) translate(6px,8px)}
-.pile img{position:relative;width:36px;height:36px;background:#fbfaf4;border-radius:10px;padding:3px;box-shadow:0 2px 6px #0006}
-.slide.on .seat{animation:pop .45s cubic-bezier(.3,1.5,.5,1) both}
-.slide.on .s1{animation-delay:.15s}.slide.on .s2{animation-delay:.3s}.slide.on .s3{animation-delay:.45s}
-.slide.on .facedown{animation:slidein .45s cubic-bezier(.2,.8,.2,1) both}
-.slide.on .facedown.p0{animation-delay:.8s;--fx:-60px;--fy:-50px}.slide.on .facedown.p1{animation-delay:.95s;--fx:60px;--fy:-50px}
-.slide.on .facedown.p2{animation-delay:1.1s;--fx:-60px;--fy:50px}.slide.on .facedown.p3{animation-delay:1.25s;--fx:60px;--fy:50px}
-@keyframes slidein{from{translate:var(--fx) var(--fy);opacity:0}}
-.slide.on .pile img{animation:pop .4s 1.5s cubic-bezier(.3,1.5,.5,1) both}
+/* slide 2: remote lock-in. Friends in different places ripple in, lines connect to the lock, then all phones lock at once. */
+.art-crew{position:relative}
+.links{position:absolute;inset:0;width:100%;height:100%}
+.link{stroke:#85bb65;stroke-width:.8;stroke-dasharray:1 1;stroke-dashoffset:1;stroke-linecap:round;fill:none}
+.hub{position:absolute;left:50%;top:48%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:22px;background:#fbfaf4;display:grid;place-items:center;box-shadow:0 12px 26px -10px #000b}
+.hub img{width:54px;height:54px}
+.spot{position:absolute;width:0;height:0;display:grid;place-items:center}
+.spot>*{grid-area:1/1}
+.mini-phone{position:relative;width:38px;height:64px;border-radius:9px;background:#0c1d14;border:3px solid #0c1d14;overflow:hidden;box-shadow:0 8px 18px -8px #000c}
+.scr-on{position:absolute;inset:0;border-radius:6px;background:linear-gradient(180deg,#d9a92b 0 30%,#85bb65 30% 62%,#9c4f1e 62%)}
+.scr-lock{position:absolute;inset:0;border-radius:6px;background:#0c1d14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#85bb65;opacity:0}
+.scr-lock .ic{width:14px;height:14px}.scr-lock b{font:700 9px/1 var(--font-sans);font-variant-numeric:tabular-nums}
+.spot .avatar{transform:translate(-22px,-34px);border-color:var(--greenback)}
+.place{transform:translateY(48px);white-space:nowrap;font:700 12px/16px var(--font-sans);color:var(--on-greenback);background:#0c1d1466;padding:2px 8px;border-radius:99px}
+.ripple{width:64px;height:64px;border-radius:50%;border:2px solid #85bb65;opacity:0}
+.slide.on .hub{animation:pop .45s cubic-bezier(.3,1.5,.5,1) both}
+.slide.on .spot{animation:pop .4s cubic-bezier(.3,1.5,.5,1) both}
+.slide.on .spot.k1{animation-delay:.08s}.slide.on .spot.k2{animation-delay:.16s}.slide.on .spot.k3{animation-delay:.24s}
+.slide.on .ripple{animation:ripple 1s ease-out both}.slide.on .ripple.r2{animation-delay:.25s}
+.slide.on .link{animation:draw .45s ease-out both}
+.slide.on .k0 .ripple,.slide.on .l0{animation-delay:.5s}.slide.on .k0 .ripple.r2{animation-delay:.75s}
+.slide.on .k1 .ripple,.slide.on .l1{animation-delay:.95s}.slide.on .k1 .ripple.r2{animation-delay:1.2s}
+.slide.on .k2 .ripple,.slide.on .l2{animation-delay:1.4s}.slide.on .k2 .ripple.r2{animation-delay:1.65s}
+.slide.on .k3 .ripple,.slide.on .l3{animation-delay:1.85s}.slide.on .k3 .ripple.r2{animation-delay:2.1s}
+.slide.on .scr-lock{animation:lockon .35s 2.6s ease-out both}
+.slide.on .hub{animation:pop .45s cubic-bezier(.3,1.5,.5,1) both,glow 1s 2.6s ease-out}
+@keyframes ripple{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes lockon{from{opacity:0;transform:scale(1.15)}to{opacity:1;transform:none}}
+@keyframes glow{0%{box-shadow:0 0 0 0 #d9a92bcc,0 12px 26px -10px #000b}100%{box-shadow:0 0 0 26px #d9a92b00,0 12px 26px -10px #000b}}
+@media (prefers-reduced-motion:reduce){.link{stroke-dashoffset:0}.scr-lock{opacity:1}}
 
 /* slide 3: try an app */
 .art-apps{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:20px}
@@ -746,7 +755,13 @@ function startApp(env) {
   }
   function art(kind) {
     if (kind === 'scroll') return `<div class="art art-scroll"><div class="phone"><div class="feed">${Array.from({ length: 8 }, (_, i) => `<div class="post p${i % 4}"><span></span><b></b><b></b></div>`).join('')}</div></div><div class="night" role="img" aria-label="1:47 AM">${segClock('1:47')}<span class="ampm">AM</span></div></div>`;
-    if (kind === 'crew') return `<div class="art art-crew"><div class="table" aria-hidden="true">${['Maya', 'Omar', 'Nora', 'You'].map((n, k) => `<span class="seat s${k}">${avatar(n)}<i class="book"></i><span class="caption">${n}</span></span>`).join('')}<div class="pile">${[0, 1, 2, 3].map(k => `<i class="facedown p${k}"></i>`).join('')}<img src="${asset('lockedin-mark.svg')}" alt=""></div></div></div>`;
+    if (kind === 'crew') {
+      // Remote lock-in: friends in different places ripple in one by one, then every phone locks on the same clock.
+      const spots = [['Maya', 'Library', 25, 20], ['Omar', 'Café', 75, 20], ['Nora', 'Dorm', 25, 74], ['You', 'Home', 75, 74]];
+      return `<div class="art art-crew" aria-hidden="true"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${spots.map(([, , x, y], k) => `<line class="link l${k}" x1="${x}" y1="${y}" x2="50" y2="48" pathLength="1"/>`).join('')}</svg>
+        <span class="hub"><img src="${asset('lockedin-mark.svg')}" alt=""></span>
+        ${spots.map(([n, place, x, y], k) => `<span class="spot k${k}" style="left:${x}%;top:${y}%"><span class="ripple"></span><span class="ripple r2"></span><span class="mini-phone"><span class="scr-on"></span><span class="scr-lock">${icon('lock')}<b>8:00</b></span></span>${avatar(n, 'sm')}<span class="place">${n} · ${place}</span></span>`).join('')}</div>`;
+    }
     if (kind === 'apps') {
       const bars = [['You', state.tryMinutes], ['Maya', 6], ['Omar', 11]];
       const max = Math.max(14, ...bars.map(b => b[1]));
