@@ -403,7 +403,7 @@ function createDemo(name) {
   const you = (extra = {}) => ({ uid: ME.uid, name: ME.name, email: ME.email, initialReceived: true, finalReceived: false, contribution: 500, totalMs: null, ...extra });
 
   const running = {
-    id: 'demo-orgo', code: 'A7C2E91B04', name: 'Orgo midterm grind', targetPot: 2000, phase: 'running',
+    id: 'demo-orgo', code: 'A7C2E91B04', name: 'Finals grind', targetPot: 2000, phase: 'running',
     createdAt: now - 2 * HOUR, joinUntil: now - 2 * HOUR + 15 * MIN, start: now - 2 * HOUR + 15 * MIN, end: now + 6 * HOUR,
     members: [you(), person('maya'), person('omar'), person('nora')],
     plan: { [ME.uid]: 26, 'demo-maya': 63, 'demo-omar': 18, 'demo-nora': 21 },
