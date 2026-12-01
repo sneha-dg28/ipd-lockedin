@@ -776,9 +776,9 @@ function startApp(env) {
 
   function login() {
     return `<section class="login">${wordmark('big')}
-      <h1>Let’s lock in with friends.</h1>
+      ${env.mode === 'demoOnly' ? '' : '<h1>Let’s lock in with friends.</h1>'}
       ${state.invited ? `<p class="invite-note">${coin('sm')} A friend invited you to a lock-in. Sign in to see it.</p>` : '<p class="muted">Phones down. Stakes up. Most focused wins.</p>'}
-      ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What does your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Sign in</button></form>`
+      ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What does your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Let’s lock in with friends</button></form>`
         : `<div class="stack">${btn('Continue with Google', 'signIn', 'primary wide')}${btn('Try the demo', 'demo', 'secondary wide')}</div>`}
       ${err()}${env.mode === 'demoOnly' ? '' : '<button type="button" class="link" data-action="exReplay">How it works</button>'}</section>`;
   }
