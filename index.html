@@ -756,11 +756,11 @@ function startApp(env) {
   function art(kind) {
     if (kind === 'scroll') return `<div class="art art-scroll"><div class="phone"><div class="feed">${Array.from({ length: 8 }, (_, i) => `<div class="post p${i % 4}"><span></span><b></b><b></b></div>`).join('')}</div></div><div class="night" role="img" aria-label="1:47 AM">${segClock('1:47')}<span class="ampm">AM</span></div></div>`;
     if (kind === 'crew') {
-      // Remote lock-in: friends in different places ripple in one by one, then every phone locks on the same clock.
-      const spots = [['Maya', 'Library', 25, 20], ['Omar', 'Café', 75, 20], ['Nora', 'Dorm', 25, 74], ['You', 'Home', 75, 74]];
-      return `<div class="art art-crew" aria-hidden="true"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${spots.map(([, , x, y], k) => `<line class="link l${k}" x1="${x}" y1="${y}" x2="50" y2="48" pathLength="1"/>`).join('')}</svg>
+      // Remote lock-in: friends ripple in one by one, then every phone locks on the same clock.
+      const spots = [['Maya', 25, 20], ['Omar', 75, 20], ['Nora', 25, 74], ['You', 75, 74]];
+      return `<div class="art art-crew" aria-hidden="true"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${spots.map(([, x, y], k) => `<line class="link l${k}" x1="${x}" y1="${y}" x2="50" y2="48" pathLength="1"/>`).join('')}</svg>
         <span class="hub"><img src="${asset('lockedin-mark.svg')}" alt=""></span>
-        ${spots.map(([n, place, x, y], k) => `<span class="spot k${k}" style="left:${x}%;top:${y}%"><span class="ripple"></span><span class="ripple r2"></span><span class="mini-phone"><span class="scr-on"></span><span class="scr-lock">${icon('lock')}<b>8:00</b></span></span>${avatar(n, 'sm')}<span class="place">${n} · ${place}</span></span>`).join('')}</div>`;
+        ${spots.map(([n, x, y], k) => `<span class="spot k${k}" style="left:${x}%;top:${y}%"><span class="ripple"></span><span class="ripple r2"></span><span class="mini-phone"><span class="scr-on"></span><span class="scr-lock">${icon('lock')}<b>8:00</b></span></span>${avatar(n, 'sm')}<span class="place">${n}</span></span>`).join('')}</div>`;
     }
     if (kind === 'apps') {
       const bars = [['You', state.tryMinutes], ['Maya', 6], ['Omar', 11]];
