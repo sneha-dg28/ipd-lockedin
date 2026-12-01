@@ -711,7 +711,8 @@ function startApp(env) {
   function render() {
     if (!state.user) {
       if (!state.authReady) { root.innerHTML = layout(`<div class="boot">${wordmark('big')}<p class="muted">Getting your crew ready…</p></div>`, { bare: true }); return; }
-      const showExplainer = state.page === 'explainer' || !store.get(SEEN_KEY);
+      // Demo: sign in first, then the walkthrough. Live app: walkthrough first on a new device.
+      const showExplainer = state.page === 'explainer' || (env.mode !== 'demoOnly' && !store.get(SEEN_KEY));
       root.innerHTML = layout(showExplainer ? explainer() : login(), { bare: true });
       if (showExplainer) wireExplainer();
       return;
@@ -779,7 +780,7 @@ function startApp(env) {
       ${state.invited ? `<p class="invite-note">${coin('sm')} A friend invited you to a lock-in. Sign in to see it.</p>` : '<p class="muted">Phones down. Stakes up. Most focused wins.</p>'}
       ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What does your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Sign in</button></form>`
         : `<div class="stack">${btn('Continue with Google', 'signIn', 'primary wide')}${btn('Try the demo', 'demo', 'secondary wide')}</div>`}
-      ${err()}<button type="button" class="link" data-action="exReplay">How it works</button></section>`;
+      ${err()}${env.mode === 'demoOnly' ? '' : '<button type="button" class="link" data-action="exReplay">How it works</button>'}</section>`;
   }
 
   // ---------- home ----------
@@ -1165,7 +1166,7 @@ function startApp(env) {
       if (!state.error) { state.step = 2; window.scrollTo(0, 0); }
       render(); return;
     }
-    if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n); return; }
+    if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n); state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = 'explainer'; render(); window.scrollTo(0, 0); return; }
     if (f.id === 'joinForm') { const code = new FormData(f).get('code'); await work(async () => { const r = await api('join', { code }); state.potId = r.id; await refresh(); state.page = 'lockin'; }); }
   });
 
