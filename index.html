@@ -777,7 +777,7 @@ function startApp(env) {
     return `<section class="login">${wordmark('big')}
       <h1>Let’s lock in with friends.</h1>
       ${state.invited ? `<p class="invite-note">${coin('sm')} A friend invited you to a lock-in. Sign in to see it.</p>` : '<p class="muted">Phones down. Stakes up. Most focused wins.</p>'}
-      ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What should your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Sign in</button><p class="caption">Demo: no account is created and nothing leaves this page.</p></form>`
+      ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What does your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Sign in</button><p class="caption">Demo: no account is created and nothing leaves this page.</p></form>`
         : `<div class="stack">${btn('Continue with Google', 'signIn', 'primary wide')}${btn('Try the demo', 'demo', 'secondary wide')}</div>`}
       ${err()}<button type="button" class="link" data-action="exReplay">How it works</button></section>`;
   }
