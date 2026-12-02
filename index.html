@@ -893,7 +893,7 @@ function startApp(env) {
       body = `<h1>What’s the stake?</h1>
         <section class="card form"><div class="big-value">${coin('lg')}<strong class="stake-num" id="stakeLabel">${money(d.stake)}</strong><span class="caption">each</span></div>
         <div class="chips stakes">${STAKES.map(s => btn(money(s), 'setStake', 'chip-btn ' + (d.stake === s ? 'on' : ''), `data-c="${s}"`)).join('')}</div>
-        <label for="stakeOther">Or type an amount</label><div class="money-input"><span>$</span><input id="stakeOther" inputmode="decimal" placeholder="5" value="${STAKES.includes(d.stake) ? '' : (d.stake / 100)}"></div>
+        <label for="stakeOther">Or type an amount</label><div class="money-input"><span>$</span><input id="stakeOther" inputmode="decimal" placeholder="5" max="20" value="${STAKES.includes(d.stake) ? '' : (d.stake / 100)}"></div><p class="caption" id="stakeCap">Stakes are capped at $20 per person.</p>
         <div class="pot-line"><span>${people} people × ${money(d.stake)}</span><strong>${money(d.stake * people)} on the line</strong></div>
         <p class="note split-card">${icon('coins')}<span id="splitBlurb">${splitBlurb(people, d.stake)}</span></p>
         ${err()}${btn('Next: review', 'stepNext', 'primary wide')}</section>`;
@@ -1105,7 +1105,7 @@ function startApp(env) {
     }
     if (state.page === 'create' && state.step === 3) {
       const o = root.querySelector('#stakeOther');
-      o?.addEventListener('input', () => { const v = Number(o.value); if (v > 0 && v <= 100 && /^\d+(\.\d{0,2})?$/.test(o.value)) { state.draft.stake = Math.round(v * 100); const people = state.draft.emails.filter(e => e.trim()).length + 1; root.querySelector('#stakeLabel').textContent = money(state.draft.stake); root.querySelector('.pot-line').innerHTML = `<span>${people} people × ${money(state.draft.stake)}</span><strong>${money(state.draft.stake * people)} on the line</strong>`; root.querySelector('#splitBlurb').innerHTML = splitBlurb(people, state.draft.stake); root.querySelectorAll('[data-action="setStake"]').forEach(b => b.classList.remove('on')); } });
+      o?.addEventListener('input', () => { const v = Number(o.value); const cap = root.querySelector('#stakeCap'); if (cap) { cap.classList.toggle('owe', v > 20); cap.textContent = v > 20 ? 'Too high. Stakes are capped at $20 per person.' : 'Stakes are capped at $20 per person.'; } if (v > 0 && v <= 20 && /^\d+(\.\d{0,2})?$/.test(o.value)) { state.draft.stake = Math.round(v * 100); const people = state.draft.emails.filter(e => e.trim()).length + 1; root.querySelector('#stakeLabel').textContent = money(state.draft.stake); root.querySelector('.pot-line').innerHTML = `<span>${people} people × ${money(state.draft.stake)}</span><strong>${money(state.draft.stake * people)} on the line</strong>`; root.querySelector('#splitBlurb').innerHTML = splitBlurb(people, state.draft.stake); root.querySelectorAll('[data-action="setStake"]').forEach(b => b.classList.remove('on')); } else if (v > 20) { state.draft.stake = Math.round(v * 100); root.querySelectorAll('[data-action="setStake"]').forEach(b => b.classList.remove('on')); } });
     }
   }
   function tick() {
@@ -1158,7 +1158,7 @@ function startApp(env) {
       removeFriend: () => { saveCrewForm(); state.draft.emails.splice(+el.dataset.index, 1); render(); },
       recentFriend: () => { saveCrewForm(); const e = state.draft.emails, i = e.findIndex(x => !x.trim()); if (i >= 0) e[i] = el.dataset.email; else if (e.length < 9) e.push(el.dataset.email); render(); },
       stepBack: () => { state.error = ''; state.step--; render(); },
-      stepNext: () => { state.error = ''; if (state.step === 3 && !(state.draft.stake >= 100 && state.draft.stake <= 10000)) { state.error = 'Pick a stake from $1 to $100.'; render(); return; } state.step++; render(); window.scrollTo(0, 0); },
+      stepNext: () => { state.error = ''; if (state.step === 3 && !(state.draft.stake >= 100 && state.draft.stake <= 2000)) { state.error = 'Pick a stake from $1 to $20.'; render(); return; } state.step++; render(); window.scrollTo(0, 0); },
       setDur: () => { state.draft.durationMinutes = +el.dataset.m; render(); }, setStake: () => { state.draft.stake = +el.dataset.c; render(); },
       copyInvite: () => copy(inviteText(selected()), 'Invite copied. Paste it in your group chat.'),
       copyProfileUrl: () => copy(state.collector.uploadUrl, 'Profile URL copied'), copyBearer: () => copy('Bearer ' + state.collector.token, 'Bearer code copied'),
