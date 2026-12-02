@@ -259,7 +259,8 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--greenbac
 /* profile */
 .profile-head{display:flex;align-items:center;gap:16px}.profile-head h1{margin:0}
 .pass-card{display:flex;align-items:center;gap:14px;background:var(--coin-soft);border-radius:var(--r-md);padding:16px}
-.pass-card .grow span{color:var(--ink-muted);font-size:14px}
+.pass-card .grow span{color:var(--ink-muted);font-size:14px}.pass-card{flex-wrap:wrap}.pass-card>.row-btns{width:100%}
+.paywall h2{font-size:20px;line-height:26px;max-width:22ch}.paywall .signin label{text-align:left}.paywall .link{align-self:center}
 .menu{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
 .menu-item{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left;min-height:60px;border-bottom:1px solid var(--line)}.menu-item:last-child{border:0}
 .menu-item .ic:first-child{color:var(--seal)}
@@ -456,7 +457,11 @@ function createDemo(name) {
     // Settle-ups between two people: requested → pending (marked paid) → confirmed | declined.
     settlements: [],
     emailReady: false,
+    names: {},
   };
+  // Display name from a typed email or name, e.g. sam.lee@umich.edu -> Sam Lee.
+  const nice = e => (e.includes('@') ? e.split('@')[0].replace(/[._-]+/g, ' ') : e).trim().replace(/\s+/g, ' ').replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const passCode = () => 'LOCK-' + Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
   let seq = 0;
   const book = (p, at) => transfers(p).map(d => ({ id: 'd' + (++seq), potId: p.id, potName: p.name, at, status: 'open', ...d }));
   const settleUp = (from, to, amount, paidAt, confirmedAt, requestedAt) => {
@@ -477,7 +482,7 @@ function createDemo(name) {
     db.ledger.push(e);
   }
 
-  function names() { const n = { [ME.uid]: ME.name }; db.pots.forEach(p => p.members.forEach(m => { if (m.uid) n[m.uid] = m.name; })); return n; }
+  function names() { const n = { [ME.uid]: ME.name, ...db.names }; db.pots.forEach(p => p.members.forEach(m => { if (m.uid) n[m.uid] = m.name; })); return n; }
   const mine = e => e.from === ME.uid || e.to === ME.uid;
   const other = e => e.from === ME.uid ? e.to : e.from;
   const pairOpen = uid => db.ledger.filter(e => mine(e) && other(e) === uid && e.status !== 'settled');
@@ -571,7 +576,29 @@ function createDemo(name) {
         return { id: p.id };
       }
       case 'decline': db.pots = db.pots.filter(p => p.id !== data.id); return { saved: true };
-      case 'buyPass': db.profile.pass = true; return { saved: true };
+      // School-year pass: $39.99 covers the buyer and one invited friend. The friend's $20 half
+      // becomes a normal settle-up debt, so the app still never holds money.
+      case 'buyPass': {
+        const email = String(data.friendEmail || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter your friend’s email so we can send their invite.');
+        const uid = 'demo-pass', name = nice(email); db.names[uid] = name;
+        db.profile.pass = true; db.profile.passRole = 'buyer'; db.profile.passFriend = { uid, name, email, status: 'invited', code: passCode() };
+        db.ledger.push({ id: 'd' + (++seq), potId: null, potName: 'School-year pass · their half', at: Date.now(), status: 'open', from: uid, to: ME.uid, amount: 2000 });
+        return { saved: true };
+      }
+      case 'redeemInvite': {
+        const code = String(data.code || '').trim().toUpperCase(); if (code.replace(/[^A-Z0-9]/g, '').length < 4) fail('Type the invite code from your friend’s email.');
+        const uid = 'demo-pass', name = 'Ava'; db.names[uid] = name;
+        db.profile.pass = true; db.profile.passRole = 'invitee'; db.profile.passFriend = { uid, name, status: 'redeemed', code };
+        db.ledger.push({ id: 'd' + (++seq), potId: null, potName: 'School-year pass · your half', at: Date.now(), status: 'open', from: ME.uid, to: uid, amount: 2000 });
+        return { saved: true };
+      }
+      case 'swapInvite': {
+        const f = db.profile.passFriend, email = String(data.friendEmail || '').trim();
+        if (!f || db.profile.passRole !== 'buyer') fail('Only the person who bought the pass can change the invite.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter your friend’s email.');
+        Object.assign(f, { email, name: nice(email), code: passCode() }); db.names[f.uid] = f.name;
+        return { saved: true };
+      }
       case 'saveSetup': db.profile.platform = data.platform; db.profile.setupState = 'done'; db.profile.lastDataAt = Date.now(); db.pots.forEach(p => { if (p.phase === 'enrolling') p.members.find(m => m.uid === ME.uid).initialReceived = true; }); return { saved: true };
       case 'profileConnection': return { token: 'DEMO-ONLY-NOT-A-REAL-KEY', uploadUrl: 'https://example.invalid/demo-profile', historyFrom: new Date(Date.now() - 86400000).toISOString() };
       case 'profileHistory': return { submissions: [{ id: 'demo-upload', receivedAt: Date.now() - 20 * MIN, expiresAt: Date.now() + 7 * 24 * HOUR, rowCount: 4 }], next: null };
@@ -804,13 +831,18 @@ function startApp(env) {
   function finishExplainer() { store.set(SEEN_KEY, '1'); state.slide = 0; state.page = state.user ? (passNeeded() ? 'paywall' : 'home') : 'login'; render(); window.scrollTo(0, 0); }
 
   // Hard paywall: the $9.99 semester pass comes before the first lock-in. The web demo is the free preview.
+  // Hard paywall. $39.99 school-year pass for you + one friend; the friend's $20 half goes to Settle up.
   function paywall() {
+    const code = state.paywallMode === 'code';
     return `<section class="login paywall">${wordmark('big')}
       <h1>Lock in together. Win back your hours.</h1>
-      <div class="pass-offer">${coin('lg spin')}<h2>One semester pass</h2>
+      <div class="pass-offer">${coin('lg spin')}<h2>One school-year pass for you + a friend</h2>
       <ul class="perks"><li class="hl">${icon('check')}Unlimited lock-in sessions with unlimited friends*</li></ul>
-      <div class="price"><strong>$9.99</strong><span class="caption">for 4 months</span></div></div>
-      <div class="stack">${btn('Let’s lock in', 'buyPass', 'primary wide big-btn')}<p class="caption">*Provided they have a LockedIn semester pass.</p></div>${err()}</section>`;
+      <div class="price"><strong>$39.99</strong><span class="caption">for 2 semesters</span></div><p class="caption">That’s $20 each. Your friend pays you back in Settle up.</p></div>
+      ${code ? `<form id="inviteForm" class="card form signin" novalidate><label for="inviteCode">Your invite code</label><input id="inviteCode" name="code" class="code-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="LOCK-7Q4K" required><p class="caption">Redeeming adds a $20 item in Settle up for your half. Settle it to start your own lock-ins. You can join your friend’s right away.</p><button class="btn primary wide big-btn" type="submit">Join my friend’s pass</button></form>
+        <button type="button" class="link" data-action="paywallMode" data-mode="buy">I’m buying the pass</button>`
+      : `<form id="passForm" class="card form signin" novalidate><label for="friendEmail">Who’s your pass buddy?</label><input id="friendEmail" name="friendEmail" type="email" autocomplete="off" placeholder="friend@umich.edu" required><p class="caption">We’ll email them an invite code for their half of the pass.</p><button class="btn primary wide big-btn" type="submit">Let’s lock in</button><p class="caption">*Provided they have a LockedIn pass.</p></form>
+        <button type="button" class="link" data-action="paywallMode" data-mode="code">Got an invite code?</button>`}${err()}</section>`;
   }
   function login() {
     return `<section class="login">${wordmark('big')}
@@ -1030,7 +1062,9 @@ function startApp(env) {
     const prof = state.data.profile;
     const item = (label, action, ic, extra = '', note = '') => `<button type="button" class="menu-item" data-action="${action}" ${extra}>${icon(ic)}<span class="grow">${label}${note ? `<span class="caption">${note}</span>` : ''}</span>${icon('chev', 'muted')}</button>`;
     return `<section class="profile-head">${avatar(myName(), 'lg')}<div><h1>${esc(myName())}</h1><p class="muted">${esc(prof.email || state.user.email || (state.demo ? 'Demo account' : ''))}</p></div></section>
-      ${env.features?.pass !== false && state.demo ? `<section class="pass-card ${prof.pass ? 'has' : ''}">${coin('lg')}<div class="grow"><strong>${prof.pass ? 'Semester pass active · 4 months' : 'Semester pass'}</strong><span>${prof.pass ? 'Unlimited lock-ins and friends.' : '$9.99 for 4 months. Needed to start or join a lock-in.'}</span></div>${prof.pass ? '' : btn('Get it', 'openPass', 'gold small')}</section>` : ''}
+      ${env.features?.pass !== false && state.demo ? (() => { const f = prof.passFriend; if (!prof.pass) return `<section class="pass-card">${coin('lg')}<div class="grow"><strong>School-year pass</strong><span>$39.99 for you + a friend, 2 semesters. Needed to start or join a lock-in.</span></div>${btn('Get it', 'openPass', 'gold small')}</section>`;
+        return prof.passRole === 'invitee' ? `<section class="pass-card has">${coin('lg')}<div class="grow"><strong>School-year pass · shared with ${esc(first(f.name))}</strong><span>Active for 2 semesters. Your $20 half is in Settle up.</span></div></section>`
+          : `<section class="pass-card has">${coin('lg')}<div class="grow"><strong>School-year pass · you + ${esc(first(f.name))}</strong><span>Active for 2 semesters. Invite sent to ${esc(f.email)}, not used yet.</span></div><div class="row-btns">${btn('Resend invite', 'resendInvite', 'secondary small')}${btn('Invite someone else', 'swapInvite', 'ghost small')}</div></section>`; })() : ''}
       <div class="menu">${item('Set up your phone', 'go', 'phone', 'data-page="setup"', prof.lastDataAt ? 'Last data ' + stamp(prof.lastDataAt) : 'Needed before your first lock-in')}
       ${item('Your raw data', 'openData', 'data', '', 'Kept 7 days, only you can see it')}
       ${item('How LockedIn works', 'exReplay', 'info')}
@@ -1088,12 +1122,10 @@ function startApp(env) {
 
   // ---------- modals ----------
   function modal() {
-    if (state.modal === 'pass') return `<div class="shade" data-action="closeModal"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="passTitle" data-stop>
-      <button type="button" class="icon-btn close" data-action="closeModal" aria-label="Close">${icon('x')}</button>${coin('xl')}
-      <h2 id="passTitle">Get your semester pass.</h2><p class="muted">You need a pass to start or join a lock-in. One pass covers you for the semester (4 months).</p>
-      <ul class="perks"><li>${icon('check')}Unlimited lock-ins</li><li>${icon('check')}Unlimited friends</li><li>${icon('check')}Full stats and history</li></ul>
-      <div class="price"><strong>$9.99</strong><span class="caption">for 4 months</span></div>
-      ${btn('Get the semester pass', 'buyPass', 'gold wide')}<p class="caption center-text">${state.demo ? 'Demo only. No charge.' : 'Checkout coming soon.'}</p></section></div>`;
+    if (state.modal === 'swap') return `<div class="shade" data-action="closeModal"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="swapTitle" data-stop>
+      <button type="button" class="icon-btn close" data-action="closeModal" aria-label="Close">${icon('x')}</button>
+      <h2 id="swapTitle">Invite a different friend</h2><p class="muted">Their invite hasn’t been used yet, so you can send it to someone else. The old code stops working.</p>
+      <form id="swapForm" class="form" style="width:100%;text-align:left" novalidate><label for="swapEmail">Friend’s email</label><input id="swapEmail" name="friendEmail" type="email" autocomplete="off" placeholder="friend@umich.edu" required>${err()}<button class="btn primary wide" type="submit">Send new invite</button></form></section></div>`;
     return '';
   }
 
@@ -1152,7 +1184,8 @@ function startApp(env) {
       demo: () => enterDemo(), demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
       exitDemo: () => { state.demo = false; state.demoApi = null; state.user = env.auth?.currentUser() || null; state.data = null; state.page = 'home'; render(); if (state.user) work(() => refresh()); },
       demoAdvance: () => { state.demoApi.advance(state.potId); state.data = state.demoApi.snapshot(); render(); },
-      closeModal: () => { state.modal = null; render(); }, paywallSkip: () => go('home'), openPass: () => { state.modal = 'pass'; render(); },
+      closeModal: () => { state.modal = null; render(); }, paywallSkip: () => go('home'), openPass: () => go('paywall'), paywallMode: () => { state.paywallMode = el.dataset.mode; state.error = ''; render(); root.querySelector(state.paywallMode === 'code' ? '#inviteCode' : '#friendEmail')?.focus(); },
+      resendInvite: () => toast(`Invite sent again to ${state.data.profile.passFriend.email} (demo).`), swapInvite: () => { state.modal = 'swap'; render(); root.querySelector('#swapEmail')?.focus(); },
       openPot: () => { state.potId = el.dataset.id; go('lockin'); }, startCreate,
       addFriend: () => { saveCrewForm(); state.draft.emails.push(''); render(); root.querySelector(`#friend${state.draft.emails.length - 1}`)?.focus(); },
       removeFriend: () => { saveCrewForm(); state.draft.emails.splice(+el.dataset.index, 1); render(); },
@@ -1170,13 +1203,13 @@ function startApp(env) {
       if (a === 'signIn') { await env.auth.signIn(); return; }
       if (a === 'refresh') { await refresh(); return; }
       if (a === 'createPot' || a === 'buyPass') {
-        if (a === 'buyPass') { if (!state.demo) { state.modal = null; return; } await api('buyPass'); state.modal = null; await refresh(); toast('Semester pass unlocked (demo).'); if (state.page === 'paywall') { state.page = 'home'; window.scrollTo(0, 0); } if (state.page !== 'create') return; }
-        if (passNeeded()) { state.modal = 'pass'; return; }
+        if (a === 'buyPass') { go('paywall'); return; await api('buyPass'); state.modal = null; await refresh(); toast('Semester pass unlocked (demo).'); if (state.page === 'paywall') { state.page = 'home'; window.scrollTo(0, 0); } if (state.page !== 'create') return; }
+        if (passNeeded()) { state.page = 'paywall'; return; }
         const d = state.draft, emails = d.emails.map(e => e.trim()).filter(Boolean);
         const r = await api('create', { name: d.name.trim() || 'Study crew', emails: emails.join(','), targetPot: d.stake * (emails.length + 1), durationMinutes: d.durationMinutes });
         state.potId = r.id; state.draft = null; await refresh(); state.page = 'invite'; return;
       }
-      if (a === 'joinSelected') { if (passNeeded()) { state.modal = 'pass'; return; } const r = await api('join', { code: selected().code }); await refresh(); state.potId = r.id; state.page = 'lockin'; toast('You’re in. Now send your starting data.'); return; }
+      if (a === 'joinSelected') { if (passNeeded()) { state.page = 'paywall'; return; } const r = await api('join', { code: selected().code }); await refresh(); state.potId = r.id; state.page = 'lockin'; toast('You’re in. Now send your starting data.'); return; }
       if (a === 'decline') { await api('decline', { id: state.potId }); await refresh(); state.potId = null; state.page = 'lockins'; return; }
       if (a === 'setupPhone' || a === 'openCollector') { state.collector = await api('profileConnection'); state.collectorKind = el.dataset.kind || state.data.profile.platform || 'iphone'; state.page = 'collector'; return; }
       if (a === 'reloadConnection') { state.collector = await api('profileConnection'); toast('Connection reloaded'); return; }
@@ -1205,7 +1238,17 @@ function startApp(env) {
       render(); return;
     }
     if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n); state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = 'explainer'; render(); window.scrollTo(0, 0); return; }
-    if (f.id === 'joinForm') { if (passNeeded()) { state.modal = 'pass'; render(); return; } const code = new FormData(f).get('code'); await work(async () => { const r = await api('join', { code }); state.potId = r.id; await refresh(); state.page = 'lockin'; }); }
+    if (f.id === 'passForm' || f.id === 'inviteForm' || f.id === 'swapForm') {
+      const fd = new FormData(f);
+      await work(async () => {
+        if (f.id === 'passForm') { await api('buyPass', { friendEmail: fd.get('friendEmail') }); await refresh(); state.page = 'home'; toast(`Pass unlocked. Invite sent to ${state.data.profile.passFriend.email} (demo).`); }
+        else if (f.id === 'inviteForm') { await api('redeemInvite', { code: fd.get('code') }); await refresh(); state.page = 'home'; toast(`You’re in on ${state.data.profile.passFriend.name}’s pass. Your $20 half is in Settle up.`); }
+        else { await api('swapInvite', { friendEmail: fd.get('friendEmail') }); state.modal = null; await refresh(); toast(`New invite sent to ${state.data.profile.passFriend.email} (demo).`); }
+      });
+      if (f.id === 'swapForm' && state.error) { state.modal = 'swap'; render(); }
+      window.scrollTo(0, 0); return;
+    }
+    if (f.id === 'joinForm') { if (passNeeded()) { go('paywall'); return; } const code = new FormData(f).get('code'); await work(async () => { const r = await api('join', { code }); state.potId = r.id; await refresh(); state.page = 'lockin'; }); }
   });
 
   // ---------- boot ----------
