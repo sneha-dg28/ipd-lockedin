@@ -286,6 +286,9 @@ table.raw{width:100%;border-collapse:collapse;font-size:13px}.raw th,.raw td{tex
 .perks{list-style:none;padding:0;margin:4px 0;display:grid;gap:8px;text-align:left}.perks li{display:flex;gap:8px;align-items:center}.perks .ic{color:var(--seal)}
 .price{display:flex;align-items:baseline;gap:8px}.price strong{font:700 40px/1 var(--font-display)}
 .center-text{text-align:center}
+.paywall h1{font-size:clamp(28px,7.5vw,36px);max-width:16ch}.paywall .perks{margin:4px auto 0}
+.pass-offer{width:100%;background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:var(--shadow)}.pass-offer h2{margin:4px 0 0}
+.perks li.hl{background:var(--dollar-soft);border-radius:14px;padding:8px 14px 8px 10px;font-weight:700;color:var(--ink)}
 
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--paper);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:calc(100% - 32px);text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -369,7 +372,7 @@ table.raw{width:100%;border-collapse:collapse;font-size:13px}.raw th,.raw td{tex
 .race-row{display:grid;grid-template-columns:48px 1fr 56px;gap:8px;align-items:center;color:var(--on-greenback);font:600 14px/18px var(--font-sans)}
 .race-bar{height:14px;border-radius:7px;background:#ffffff22;overflow:hidden}
 .race-bar i{display:block;height:100%;border-radius:7px;background:var(--dollar);transition:width .4s cubic-bezier(.2,.8,.2,1)}
-.race-row.you .race-bar i{background:var(--coin)}.race-min{text-align:right;font-variant-numeric:tabular-nums}
+.race-bar i{background:#f7d154}.race-row.you .race-bar i{background:var(--coin)}.race-min{text-align:right;font-variant-numeric:tabular-nums}
 .try-note{color:var(--on-greenback);text-align:center;font-weight:600;min-height:24px}
 .try-note.owe{color:var(--coin-soft)}
 
@@ -697,7 +700,7 @@ function startApp(env) {
     return `${head} 1st gets ${cut[0]}, 2nd ${cut[1]}, 3rd ${cut[2]}. ${people > 4 ? 'Everyone else gets' : '4th gets'} nothing back. Ties share.`;
   }
   const joinedCount = p => p.members.filter(m => m.uid).length;
-  const passNeeded = () => env.features?.pass !== false && state.demo && !state.data.profile.pass && pots().length >= 1;
+  const passNeeded = () => env.features?.pass !== false && state.demo && !state.data.profile.pass;
 
   // ---------- countdown ----------
   function remaining(t) {
@@ -737,6 +740,8 @@ function startApp(env) {
     }
     if (!state.data) { root.innerHTML = layout(`<section class="card center"><h1>Hey, welcome back.</h1><p class="muted">Loading your lock-ins…</p>${err()}${btn('Try again', 'refresh', 'secondary')}</section>`); return; }
     if (state.page === 'explainer') { root.innerHTML = layout(explainer(), { bare: true }); wireExplainer(); return; }
+    if (state.page === 'paywall' && !passNeeded()) state.page = 'home';
+    if (state.page === 'paywall') { root.innerHTML = layout(paywall(), { bare: true }); return; }
     const pages = { home, lockins, create, invite, join, lockin, settle, profile, setup, collector, rawData, adminUsers, adminDetail };
     root.innerHTML = layout((pages[state.page] || home)() + (state.page === 'create' ? '' : err()));
     afterRender();
@@ -744,11 +749,11 @@ function startApp(env) {
 
   // ---------- explainer (first run) ----------
   const SLIDES = [
-    { h: 'Scrolling ate through your study time?', p: 'You meant to study. One video turned into 90 minutes.', art: 'scroll' },
-    { h: 'Lock in with friends.', p: 'Start a lock-in with your study crew. Same hours, phones down.', art: 'crew' },
-    { h: 'We count your minutes on TikTok, Instagram, Snapchat, X and Mail.', p: 'We count your minutes on TikTok, Instagram, Snapchat, X and Mail. Tap one to see.', art: 'apps' },
-    { h: 'Put your money where your mouth is.', p: 'Everyone stakes the same small amount, like $5. It keeps everyone honest.', art: 'stake' },
-    { h: 'The most locked in wins.', sub: '(LockedIn never holds your money.)', art: 'win' },
+    { h: 'Scrolling ate through your study time?', sub: 'One quick reel turned into 90 minutes. Again.', p: 'You meant to study. One video turned into 90 minutes.', art: 'scroll' },
+    { h: 'Lock in with friends.', sub: 'Pick a time with your study crew. Same room or across campus.', p: 'Start a lock-in with your study crew. Same hours, phones down.', art: 'crew' },
+    { h: 'We count your minutes on TikTok, Instagram, Snapchat, X and Mail.', sub: 'Every minute you spend on them counts against you.', p: 'We count your minutes on TikTok, Instagram, Snapchat, X and Mail. Tap one to see.', art: 'apps' },
+    { h: 'Put your money where your focus is.', sub: 'Everyone chips in the same small amount, like $5.', p: 'Everyone stakes the same small amount, like $5. It keeps everyone honest.', art: 'stake' },
+    { h: 'The most locked in wins.', sub: 'Least time on those apps takes the stakes.<br>(LockedIn never holds your money.)', art: 'win' },
   ];
   // Seven-segment alarm-clock digits, drawn in SVG so no clock font is needed.
   function segClock(t) {
@@ -796,8 +801,17 @@ function startApp(env) {
     deck.addEventListener('keydown', e => { if (e.key === 'ArrowRight') moveSlide(1); if (e.key === 'ArrowLeft') moveSlide(-1); });
   }
   function moveSlide(d) { state.slide = Math.min(SLIDES.length - 1, Math.max(0, state.slide + d)); render(); root.querySelector('.deck')?.focus({ preventScroll: true }); }
-  function finishExplainer() { store.set(SEEN_KEY, '1'); state.slide = 0; state.page = state.user ? 'home' : 'login'; render(); window.scrollTo(0, 0); }
+  function finishExplainer() { store.set(SEEN_KEY, '1'); state.slide = 0; state.page = state.user ? (passNeeded() ? 'paywall' : 'home') : 'login'; render(); window.scrollTo(0, 0); }
 
+  // Hard paywall: the $9.99 semester pass comes before the first lock-in. The web demo is the free preview.
+  function paywall() {
+    return `<section class="login paywall">${wordmark('big')}
+      <h1>Lock in together. Win back your hours.</h1>
+      <div class="pass-offer">${coin('lg spin')}<h2>One semester pass</h2>
+      <ul class="perks"><li class="hl">${icon('check')}Unlimited lock-in sessions with unlimited friends*</li></ul>
+      <div class="price"><strong>$9.99</strong><span class="caption">for 4 months</span></div></div>
+      <div class="stack">${btn('Let’s lock in', 'buyPass', 'primary wide big-btn')}<p class="caption">*Provided they have a LockedIn semester pass.</p></div>${err()}</section>`;
+  }
   function login() {
     return `<section class="login">${wordmark('big')}
       ${env.mode === 'demoOnly' ? '' : '<h1>Let’s lock in with friends.</h1>'}
@@ -1016,7 +1030,7 @@ function startApp(env) {
     const prof = state.data.profile;
     const item = (label, action, ic, extra = '', note = '') => `<button type="button" class="menu-item" data-action="${action}" ${extra}>${icon(ic)}<span class="grow">${label}${note ? `<span class="caption">${note}</span>` : ''}</span>${icon('chev', 'muted')}</button>`;
     return `<section class="profile-head">${avatar(myName(), 'lg')}<div><h1>${esc(myName())}</h1><p class="muted">${esc(prof.email || state.user.email || (state.demo ? 'Demo account' : ''))}</p></div></section>
-      ${env.features?.pass !== false && state.demo ? `<section class="pass-card ${prof.pass ? 'has' : ''}">${coin('lg')}<div class="grow"><strong>${prof.pass ? 'Semester pass active' : 'Semester pass'}</strong><span>${prof.pass ? 'Unlimited lock-ins and friends.' : 'First lock-in free. Then $9.99 for the semester.'}</span></div>${prof.pass ? '' : btn('Get it', 'openPass', 'gold small')}</section>` : ''}
+      ${env.features?.pass !== false && state.demo ? `<section class="pass-card ${prof.pass ? 'has' : ''}">${coin('lg')}<div class="grow"><strong>${prof.pass ? 'Semester pass active · 4 months' : 'Semester pass'}</strong><span>${prof.pass ? 'Unlimited lock-ins and friends.' : '$9.99 for 4 months. Needed to start or join a lock-in.'}</span></div>${prof.pass ? '' : btn('Get it', 'openPass', 'gold small')}</section>` : ''}
       <div class="menu">${item('Set up your phone', 'go', 'phone', 'data-page="setup"', prof.lastDataAt ? 'Last data ' + stamp(prof.lastDataAt) : 'Needed before your first lock-in')}
       ${item('Your raw data', 'openData', 'data', '', 'Kept 7 days, only you can see it')}
       ${item('How LockedIn works', 'exReplay', 'info')}
@@ -1076,9 +1090,9 @@ function startApp(env) {
   function modal() {
     if (state.modal === 'pass') return `<div class="shade" data-action="closeModal"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="passTitle" data-stop>
       <button type="button" class="icon-btn close" data-action="closeModal" aria-label="Close">${icon('x')}</button>${coin('xl')}
-      <h2 id="passTitle">Keep locking in all semester.</h2><p class="muted">Your free lock-in is used up. One pass covers you until the semester ends.</p>
+      <h2 id="passTitle">Get your semester pass.</h2><p class="muted">You need a pass to start or join a lock-in. One pass covers you for the semester (4 months).</p>
       <ul class="perks"><li>${icon('check')}Unlimited lock-ins</li><li>${icon('check')}Unlimited friends</li><li>${icon('check')}Full stats and history</li></ul>
-      <div class="price"><strong>$9.99</strong><span class="caption">per semester</span></div>
+      <div class="price"><strong>$9.99</strong><span class="caption">for 4 months</span></div>
       ${btn('Get the semester pass', 'buyPass', 'gold wide')}<p class="caption center-text">${state.demo ? 'Demo only. No charge.' : 'Checkout coming soon.'}</p></section></div>`;
     return '';
   }
@@ -1138,7 +1152,7 @@ function startApp(env) {
       demo: () => enterDemo(), demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
       exitDemo: () => { state.demo = false; state.demoApi = null; state.user = env.auth?.currentUser() || null; state.data = null; state.page = 'home'; render(); if (state.user) work(() => refresh()); },
       demoAdvance: () => { state.demoApi.advance(state.potId); state.data = state.demoApi.snapshot(); render(); },
-      closeModal: () => { state.modal = null; render(); }, openPass: () => { state.modal = 'pass'; render(); },
+      closeModal: () => { state.modal = null; render(); }, paywallSkip: () => go('home'), openPass: () => { state.modal = 'pass'; render(); },
       openPot: () => { state.potId = el.dataset.id; go('lockin'); }, startCreate,
       addFriend: () => { saveCrewForm(); state.draft.emails.push(''); render(); root.querySelector(`#friend${state.draft.emails.length - 1}`)?.focus(); },
       removeFriend: () => { saveCrewForm(); state.draft.emails.splice(+el.dataset.index, 1); render(); },
@@ -1156,13 +1170,13 @@ function startApp(env) {
       if (a === 'signIn') { await env.auth.signIn(); return; }
       if (a === 'refresh') { await refresh(); return; }
       if (a === 'createPot' || a === 'buyPass') {
-        if (a === 'buyPass') { if (!state.demo) { state.modal = null; return; } await api('buyPass'); state.modal = null; await refresh(); toast('Semester pass unlocked (demo).'); if (state.page !== 'create') return; }
+        if (a === 'buyPass') { if (!state.demo) { state.modal = null; return; } await api('buyPass'); state.modal = null; await refresh(); toast('Semester pass unlocked (demo).'); if (state.page === 'paywall') { state.page = 'home'; window.scrollTo(0, 0); } if (state.page !== 'create') return; }
         if (passNeeded()) { state.modal = 'pass'; return; }
         const d = state.draft, emails = d.emails.map(e => e.trim()).filter(Boolean);
         const r = await api('create', { name: d.name.trim() || 'Study crew', emails: emails.join(','), targetPot: d.stake * (emails.length + 1), durationMinutes: d.durationMinutes });
         state.potId = r.id; state.draft = null; await refresh(); state.page = 'invite'; return;
       }
-      if (a === 'joinSelected') { const r = await api('join', { code: selected().code }); await refresh(); state.potId = r.id; state.page = 'lockin'; toast('You’re in. Now send your starting data.'); return; }
+      if (a === 'joinSelected') { if (passNeeded()) { state.modal = 'pass'; return; } const r = await api('join', { code: selected().code }); await refresh(); state.potId = r.id; state.page = 'lockin'; toast('You’re in. Now send your starting data.'); return; }
       if (a === 'decline') { await api('decline', { id: state.potId }); await refresh(); state.potId = null; state.page = 'lockins'; return; }
       if (a === 'setupPhone' || a === 'openCollector') { state.collector = await api('profileConnection'); state.collectorKind = el.dataset.kind || state.data.profile.platform || 'iphone'; state.page = 'collector'; return; }
       if (a === 'reloadConnection') { state.collector = await api('profileConnection'); toast('Connection reloaded'); return; }
@@ -1191,7 +1205,7 @@ function startApp(env) {
       render(); return;
     }
     if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n); state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = 'explainer'; render(); window.scrollTo(0, 0); return; }
-    if (f.id === 'joinForm') { const code = new FormData(f).get('code'); await work(async () => { const r = await api('join', { code }); state.potId = r.id; await refresh(); state.page = 'lockin'; }); }
+    if (f.id === 'joinForm') { if (passNeeded()) { state.modal = 'pass'; render(); return; } const code = new FormData(f).get('code'); await work(async () => { const r = await api('join', { code }); state.potId = r.id; await refresh(); state.page = 'lockin'; }); }
   });
 
   // ---------- boot ----------
