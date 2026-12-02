@@ -837,7 +837,7 @@ function startApp(env) {
     return `<section class="login paywall">${wordmark('big')}
       <h1>Lock in.<br>Study and win.</h1>
       <div class="pass-offer">${coin('lg spin')}<h2>One school-year pass for you + a friend</h2>
-      <div class="price"><strong>$39.99</strong><span class="caption">for 2 semesters</span></div><p class="caption">That’s $20 each. Your friend pays you back in Settle up.</p></div>
+      <div class="price"><strong>$39.99</strong><span class="caption">for 2 semesters</span></div></div>
       ${code ? `<form id="inviteForm" class="card form signin" novalidate><label for="inviteCode">Your invite code</label><input id="inviteCode" name="code" class="code-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="LOCK-7Q4K" required><p class="caption">Redeeming adds a $20 item in Settle up for your half. Settle it to start your own lock-ins. You can join your friend’s right away.</p><button class="btn primary wide big-btn" type="submit">Join my friend’s pass</button></form>
         <button type="button" class="link" data-action="paywallMode" data-mode="buy">I’m buying the pass</button>`
       : `<form id="passForm" class="card form signin" novalidate><label for="friendEmail">Who’s your pass buddy?</label><input id="friendEmail" name="friendEmail" type="email" autocomplete="off" placeholder="friend@umich.edu" required><p class="caption">We’ll email them an invite code for their half of the pass.</p><button class="btn primary wide big-btn" type="submit">Let’s lock in</button></form>
