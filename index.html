@@ -876,7 +876,7 @@ function startApp(env) {
   }
   // Demo landing: value proposition, four steps, and two ways in.
   function landing() {
-    const steps = [['Invite your study buddy', 'One pass covers you both for the school year.'], ['Lock in together', 'Pick the hours. Phones down, same time.'], ['Chip in a small stake', 'Everyone puts in the same, like $5.'], ['Least screen time wins', 'The most focused takes the stakes. Settle up in the app.']];
+    const steps = [['Invite your study buddy', 'One pass covers you both for the school year.'], ['Lock in together', 'Pick the hours. Phones down, same time.'], ['Chip in a small stake', 'Everyone puts in the same, like $5.'], ['Least screen time wins', 'The most focused takes the stakes.<br>Settle up in the app.']];
     return `<section class="login landing">${wordmark('big')}
       <h1>Lock in.<br>Study and win.</h1>
       <ol class="land-steps">${steps.map(([t, d], i) => `<li><span class="step-num">${i + 1}</span><span class="grow"><strong>${t}</strong><span class="caption">${d}</span></span></li>`).join('')}</ol>
