@@ -477,7 +477,7 @@ function createDemo(name, opts = {}) {
   past2.results = score(past2);
 
   const db = {
-    profile: { name: ME.name, email: ME.email, pass: returning, ...(returning ? { passRole: 'buyer', passFriend: { uid: 'demo-maya', name: 'Maya', email: 'maya@umich.edu', status: 'redeemed' } } : {}), platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: ['Nora', 'Leo', 'Maya'] },
+    profile: { name: ME.name, email: ME.email, pass: returning, ...(returning ? { passRole: 'buyer', passFriend: { uid: 'demo-maya', name: 'Maya', email: 'maya@umich.edu', status: 'redeemed' } } : {}), platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: returning ? ['Nora', 'Leo', 'Maya'] : [] },
     // No lock-in running at the start: the person trying the demo starts their own after the pass.
     pots: returning ? [past, past2] : [],
     // Ledger: one entry per debt a lock-in created. status: open → paid (reported, awaiting confirm) → settled.
@@ -609,14 +609,14 @@ function createDemo(name, opts = {}) {
       case 'buyPass': {
         const email = String(data.friendEmail || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter your friend’s email so we can send their invite.');
         const uid = 'demo-pass', name = nice(email); db.names[uid] = name;
-        db.profile.pass = true; db.profile.passRole = 'buyer'; db.profile.passFriend = { uid, name, email, status: 'invited', code: passCode() };
+        db.profile.pass = true; db.profile.passRole = 'buyer'; db.profile.passFriend = { uid, name, email, status: 'invited', code: passCode() }; db.profile.recentEmails = [name];
         db.ledger.push({ id: 'd' + (++seq), potId: null, potName: 'School-year pass · their half', at: Date.now(), status: 'open', from: uid, to: ME.uid, amount: 2000 });
         return { saved: true };
       }
       case 'redeemInvite': {
         const code = String(data.code || '').trim().toUpperCase(); if (code.replace(/[^A-Z0-9]/g, '').length < 4) fail('Type the invite code from your friend’s email.');
         const uid = 'demo-pass', name = 'Ava'; db.names[uid] = name;
-        db.profile.pass = true; db.profile.passRole = 'invitee'; db.profile.passFriend = { uid, name, status: 'redeemed', code };
+        db.profile.pass = true; db.profile.passRole = 'invitee'; db.profile.passFriend = { uid, name, status: 'redeemed', code }; db.profile.recentEmails = [name];
         db.ledger.push({ id: 'd' + (++seq), potId: null, potName: 'School-year pass · your half', at: Date.now(), status: 'open', from: ME.uid, to: uid, amount: 2000 });
         return { saved: true };
       }
@@ -624,7 +624,7 @@ function createDemo(name, opts = {}) {
         const f = db.profile.passFriend, email = String(data.friendEmail || '').trim();
         if (!f || db.profile.passRole !== 'buyer') fail('Only the person who bought the pass can change the invite.');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter your friend’s email.');
-        Object.assign(f, { email, name: nice(email), code: passCode() }); db.names[f.uid] = f.name;
+        const oldName = f.name; Object.assign(f, { email, name: nice(email), code: passCode() }); db.names[f.uid] = f.name; db.profile.recentEmails = db.profile.recentEmails.map(n => n === oldName ? f.name : n);
         return { saved: true };
       }
       case 'saveSetup': db.profile.platform = data.platform; db.profile.setupState = 'done'; db.profile.lastDataAt = Date.now(); db.pots.forEach(p => { if (p.phase === 'enrolling') p.members.find(m => m.uid === ME.uid).initialReceived = true; }); return { saved: true };
