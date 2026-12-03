@@ -463,7 +463,8 @@ function createDemo(name) {
 
   const db = {
     profile: { name: ME.name, email: ME.email, pass: false, platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: ['Nora', 'Leo', 'Maya'] },
-    pots: [running, past, past2],
+    // No lock-in running at the start: the person trying the demo starts their own after the pass.
+    pots: [past],
     // Ledger: one entry per debt a lock-in created. status: open → paid (reported, awaiting confirm) → settled.
     ledger: [],
     // Settle-ups between two people: requested → pending (marked paid) → confirmed | declined.
@@ -489,10 +490,6 @@ function createDemo(name) {
     db.ledger.push(e);
   }
   // Stats pset night: Nora paid Leo; Riya still owes Leo $2 (the "I paid" example).
-  for (const e of book(past2, past2.end)) {
-    if (e.from === 'demo-nora') close(e, null, past2.end + 2 * HOUR, past2.end + 5 * HOUR);
-    db.ledger.push(e);
-  }
 
   function names() { const n = { [ME.uid]: ME.name, ...db.names }; db.pots.forEach(p => p.members.forEach(m => { if (m.uid) n[m.uid] = m.name; })); return n; }
   const mine = e => e.from === ME.uid || e.to === ME.uid;
@@ -584,7 +581,7 @@ function createDemo(name) {
       }
       case 'join': {
         const code = String(data.code || '').trim().toUpperCase();
-        const p = db.pots.find(x => x.code === code); if (!p) fail('No lock-in with that code in this demo. Try A7C2E91B04.');
+        const p = db.pots.find(x => x.code === code); if (!p) fail('No lock-in with that code in this demo.');
         return { id: p.id };
       }
       case 'decline': db.pots = db.pots.filter(p => p.id !== data.id); return { saved: true };
@@ -880,7 +877,7 @@ function startApp(env) {
   function gateBanner() {
     const o = owes(); if (!o.length) return '';
     const total = o.reduce((s, b) => s - b.amount, 0);
-    return `<button type="button" class="gate" data-action="go" data-page="settle">${coin('sm')}<span><strong>Settle up to start your next lock-in.</strong><span>You owe ${o.map(b => esc(first(b.name))).join(', ')} ${money(total)}.</span></span>${icon('chev')}</button>`;
+    return `<button type="button" class="gate" data-action="go" data-page="settle">${coin('sm')}<span><strong>${state.data.profile.passRole === 'invitee' && o.some(b => b.uid === state.data.profile.passFriend?.uid) ? 'Settle your pass share to start your own lock-ins.' : 'Settle up to start your next lock-in.'}</strong><span>You owe ${o.map(b => esc(first(b.name))).join(', ')} ${money(total)}.</span></span>${icon('chev')}</button>`;
   }
   function home() {
     const live = pots().filter(active), done = pots().filter(p => p.phase === 'finished');
@@ -1177,7 +1174,7 @@ function startApp(env) {
   async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast('Couldn’t copy. Select the text and copy it instead.'); } }
   function enterDemo(name) { state.demoApi = createDemo(typeof name === 'string' ? name : ''); state.demo = true; state.user = state.demoApi.user; state.data = state.demoApi.snapshot(); state.page = 'home'; state.potId = null; state.error = ''; store.set(SEEN_KEY, '1'); render(); window.scrollTo(0, 0); }
   function startCreate() {
-    if (owes().length) { state.error = ''; go('settle'); toast('Settle up first, then start your next lock-in.'); return; }
+    if (owes().length) { const f = state.data.profile.passFriend, passDebt = state.data.profile.passRole === 'invitee' && owes().some(b => b.uid === f?.uid); state.error = ''; go('settle'); toast(passDebt ? `Settle your $20 pass share with ${first(f.name)} first, then start your own lock-in.` : 'Settle up first, then start your next lock-in.'); return; }
     state.draft = newDraft(); state.step = 1; go('create');
   }
   function saveCrewForm() {
