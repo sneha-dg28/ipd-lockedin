@@ -260,6 +260,18 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--greenbac
 .profile-head{display:flex;align-items:center;gap:16px}.profile-head h1{margin:0}
 .pass-card{display:flex;align-items:center;gap:14px;background:var(--coin-soft);border-radius:var(--r-md);padding:16px}
 .pass-card .grow span{color:var(--ink-muted);font-size:14px}.pass-card{flex-wrap:wrap}.pass-card>.row-btns{width:100%}
+.bill{position:relative;width:min(280px,100%);aspect-ratio:2.35/1;border-radius:10px;background:radial-gradient(ellipse at 50% 50%,#6f9b63 0%,#3f6b36 55%,#2f5826 100%);box-shadow:inset 0 0 0 5px #2f5826,inset 0 0 0 7px #a5c39e,inset 0 0 0 9px #2f5826,0 10px 22px -12px #000a;display:grid;place-items:center;color:#fff;overflow:hidden;margin-top:4px}
+.bill::before{content:"";position:absolute;inset:16px;border:1px dashed #ffffff55;border-radius:6px}
+.bill strong{position:relative;font:700 44px/1 var(--font-display);letter-spacing:-.02em;text-shadow:0 2px 0 #082c00}
+.bill-c{position:absolute;font:700 14px/1 var(--font-display);color:#e8f3e4}.bill-c.tl{top:20px;left:22px}.bill-c.br{bottom:20px;right:22px}
+.bill-seal{position:absolute;left:22px;bottom:16px;opacity:.9}
+.paywall .per{font:600 14px/20px var(--font-sans);color:var(--ink-muted);margin-top:6px;text-transform:uppercase;letter-spacing:.08em}
+.paywall .buddy{font:700 22px/30px var(--font-display);color:var(--ink);margin:0}
+.bounce b{display:inline-block;background:linear-gradient(90deg,#e2b47a 0%,#f2a13f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:bob 1.8s cubic-bezier(.3,1.6,.5,1) infinite}
+.bounce b:nth-child(2){animation-delay:.1s}.bounce b:nth-child(3){animation-delay:.2s}.bounce b:nth-child(4){animation-delay:.3s}.bounce b:nth-child(5){animation-delay:.4s}
+@keyframes bob{0%,60%,100%{transform:none}20%{transform:translateY(-7px)}40%{transform:translateY(1px)}}
+.split{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--grad-light);border:1px solid #57854d55;border-radius:var(--r-md);padding:12px 14px;margin-top:8px;font-size:15px;line-height:21px;color:var(--ink)}
+.split .ic{color:var(--seal);width:24px;height:24px;margin-top:1px}.split strong{display:block;font-size:16px}
 .paywall h2{font-size:20px;line-height:26px;max-width:22ch}.paywall .signin label{text-align:left}.paywall .link{align-self:center}
 .menu{background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
 .menu-item{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left;min-height:60px;border-bottom:1px solid var(--line)}.menu-item:last-child{border:0}
@@ -836,11 +848,15 @@ function startApp(env) {
     const code = state.paywallMode === 'code';
     return `<section class="login paywall">${wordmark('big')}
       <h1>Lock in.<br>Study and win.</h1>
-      <div class="pass-offer"><h2>One school-year pass for you + a friend</h2>
-      <div class="price"><strong>$39.99</strong></div></div>
+      <div class="pass-offer">
+        <div class="bill" role="img" aria-label="$39.99"><span class="bill-c tl">40</span><span class="bill-c br">40</span><span class="bill-seal">${coin('sm')}</span><strong>$39.99</strong></div>
+        <p class="per">per school year</p>
+        <p class="buddy">for <span class="bounce"><b>you</b> <b>+</b> <b>your</b> <b>study</b> <b>buddy</b></span></p>
+        <div class="split">${icon('coins')}<span><strong>Split it 50/50.</strong>Your study buddy pays you back $20, and you settle up right in the app.</span></div>
+      </div>
       ${code ? `<form id="inviteForm" class="card form signin" novalidate><label for="inviteCode">Your invite code</label><input id="inviteCode" name="code" class="code-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="LOCK-7Q4K" required><p class="caption">Redeeming adds a $20 item in Settle up for your half. Settle it to start your own lock-ins. You can join your friend’s right away.</p><button class="btn primary wide big-btn" type="submit">Join my friend’s pass</button></form>
         <button type="button" class="link" data-action="paywallMode" data-mode="buy">I’m buying the pass</button>`
-      : `<form id="passForm" class="card form signin" novalidate><label for="friendEmail">Who’s your pass buddy?</label><input id="friendEmail" name="friendEmail" type="email" autocomplete="off" placeholder="friend@umich.edu" required><p class="caption">We’ll email them an invite code for their half of the pass.</p><button class="btn primary wide big-btn" type="submit">Let’s lock in</button></form>
+      : `<form id="passForm" class="card form signin" novalidate><label for="friendEmail">Who’s your study buddy?</label><input id="friendEmail" name="friendEmail" type="email" autocomplete="off" placeholder="friend@umich.edu" required><p class="caption">We’ll email them an invite code for their half of the pass.</p><button class="btn primary wide big-btn" type="submit">Let’s lock in</button></form>
         <button type="button" class="link" data-action="paywallMode" data-mode="code">Got an invite code?</button>`}${err()}</section>`;
   }
   function login() {
