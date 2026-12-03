@@ -299,6 +299,16 @@ table.raw{width:100%;border-collapse:collapse;font-size:13px}.raw th,.raw td{tex
 .perks{list-style:none;padding:0;margin:4px 0;display:grid;gap:8px;text-align:left}.perks li{display:flex;gap:8px;align-items:center}.perks .ic{color:var(--seal)}
 .price{display:flex;align-items:baseline;gap:8px}.price strong{font:700 40px/1 var(--font-display)}
 .center-text{text-align:center}
+.landing{gap:16px}.landing h1{margin:0}.landing .lead{font-size:17px;line-height:25px;color:var(--ink-muted);max-width:32ch}
+.land-steps{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:10px;width:100%;text-align:left}
+.land-steps li{display:flex;gap:12px;align-items:center;background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px}
+.land-steps .grow{gap:2px}.land-steps strong{font-size:16px}
+.land-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:4px}
+.choice-card{display:grid;grid-template-columns:1fr auto;grid-template-areas:"c i" "s i";align-items:center;text-align:left;gap:2px 6px;padding:16px;border-radius:var(--r-md);min-height:84px;border:1px solid var(--line);background:var(--paper-raised);color:var(--ink)}
+.choice-card .caption{grid-area:c}.choice-card strong{grid-area:s;font:700 19px/24px var(--font-display)}.choice-card .ic{grid-area:i}
+.choice-card.new{background:var(--grad-deep);border-color:transparent;color:var(--on-greenback)}.choice-card.new .caption{color:var(--on-greenback);opacity:.85}
+.choice-card.again strong{color:var(--coin)}
+.land-back{position:absolute;top:calc(12px + env(safe-area-inset-top));left:16px}.login{position:relative}.path-tag{margin-top:-10px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
 .login.paywall h1{font:700 22px/30px var(--font-display);max-width:16ch;margin-bottom:0}.paywall .perks{margin:4px auto 0}
 .pass-offer{width:100%;background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:var(--shadow)}.pass-offer h2{margin:4px 0 0}
 .perks li.hl{background:var(--dollar-soft);border-radius:14px;padding:8px 14px 8px 10px;font-weight:700;color:var(--ink)}
@@ -429,7 +439,10 @@ const MIN = 60000, HOUR = 60 * MIN;
 const ME = { uid: 'demo-you', name: 'Riya', email: '' };
 const FRIENDS = { maya: 'Maya', omar: 'Omar', nora: 'Nora', leo: 'Leo' };
 
-function createDemo(name) {
+// opts.returning: someone who already has a pass, past lock-ins and a debt to Leo.
+// Otherwise a brand-new user: no pass, no history.
+function createDemo(name, opts = {}) {
+  const returning = !!opts.returning;
   // The person trying the demo signs in with just a first name; it shows up everywhere.
   ME.name = String(name || '').trim().slice(0, 24) || 'Riya';
   const now = Date.now();
@@ -462,9 +475,9 @@ function createDemo(name) {
   past2.results = score(past2);
 
   const db = {
-    profile: { name: ME.name, email: ME.email, pass: false, platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: ['Nora', 'Leo', 'Maya'] },
+    profile: { name: ME.name, email: ME.email, pass: returning, ...(returning ? { passRole: 'buyer', passFriend: { uid: 'demo-maya', name: 'Maya', email: 'maya@umich.edu', status: 'redeemed' } } : {}), platform: 'iphone', setupState: 'done', lastDataAt: now - 20 * MIN, recentEmails: ['Nora', 'Leo', 'Maya'] },
     // No lock-in running at the start: the person trying the demo starts their own after the pass.
-    pots: [past],
+    pots: returning ? [past, past2] : [],
     // Ledger: one entry per debt a lock-in created. status: open → paid (reported, awaiting confirm) → settled.
     ledger: [],
     // Settle-ups between two people: requested → pending (marked paid) → confirmed | declined.
@@ -484,12 +497,16 @@ function createDemo(name) {
   const close = (e, st, paidAt, settledAt) => Object.assign(e, { status: settledAt ? 'settled' : 'paid', settlementId: st?.id || null, paidAt, settledAt: settledAt || null });
 
   // Sunday reset: Omar paid Riya back, Maya paid Leo; Maya still owes Riya $3.
-  for (const e of book(past, past.end)) {
+  if (returning) for (const e of book(past, past.end)) {
     if (e.from === 'demo-omar') close(e, settleUp('demo-omar', ME.uid, e.amount, past.end + 3 * HOUR, past.end + 4 * HOUR), past.end + 3 * HOUR, past.end + 4 * HOUR);
     else if (e.to === 'demo-leo') close(e, null, past.end + 1 * HOUR, past.end + 2 * HOUR);
     db.ledger.push(e);
   }
   // Stats pset night: Nora paid Leo; Riya still owes Leo $2 (the "I paid" example).
+  if (returning) for (const e of book(past2, past2.end)) {
+    if (e.from === 'demo-nora') close(e, null, past2.end + 2 * HOUR, past2.end + 5 * HOUR);
+    db.ledger.push(e);
+  }
 
   function names() { const n = { [ME.uid]: ME.name, ...db.names }; db.pots.forEach(p => p.members.forEach(m => { if (m.uid) n[m.uid] = m.name; })); return n; }
   const mine = e => e.from === ME.uid || e.to === ME.uid;
@@ -672,7 +689,7 @@ function startApp(env) {
   };
   const params = new URLSearchParams(location.search);
   const state = {
-    user: null, data: null, page: 'home', potId: params.get('pot'), error: '', busy: false,
+    user: null, data: null, page: env.mode === 'demoOnly' ? 'landing' : 'home', returning: false, potId: params.get('pot'), error: '', busy: false,
     modal: null, draft: null, step: 1, collector: null, collectorKind: null,
     submissions: [], raw: null, rawOffset: 0, historyNext: null,
     demo: false, demoApi: null, openHist: new Set(), offline: false, slide: 0, tryMinutes: 0, tryApp: null,
@@ -769,6 +786,7 @@ function startApp(env) {
     if (!state.user) {
       if (!state.authReady) { root.innerHTML = layout(`<div class="boot">${wordmark('big')}<p class="muted">Getting your crew ready…</p></div>`, { bare: true }); return; }
       // Demo: sign in first, then the walkthrough. Live app: walkthrough first on a new device.
+      if (env.mode === 'demoOnly' && state.page === 'landing') { root.innerHTML = layout(landing(), { bare: true }); return; }
       const showExplainer = state.page === 'explainer' || (env.mode !== 'demoOnly' && !store.get(SEEN_KEY));
       root.innerHTML = layout(showExplainer ? explainer() : login(), { bare: true });
       if (showExplainer) wireExplainer();
@@ -856,8 +874,20 @@ function startApp(env) {
       : `<form id="passForm" class="card form signin" novalidate><label for="friendEmail">Who’s your study buddy?</label><input id="friendEmail" name="friendEmail" type="email" autocomplete="off" placeholder="friend@umich.edu" required><p class="caption">We’ll email them an invite code for their half of the pass.</p><button class="btn primary wide big-btn" type="submit">Let’s lock in</button></form>
         <button type="button" class="link" data-action="paywallMode" data-mode="code">Got an invite code?</button>`}${err()}</section>`;
   }
+  // Demo landing: value proposition, four steps, and two ways in.
+  function landing() {
+    const steps = [['Invite your study buddy', 'One pass covers you both for the school year.'], ['Lock in together', 'Pick the hours. Phones down, same time.'], ['Chip in a small stake', 'Everyone puts in the same, like $5.'], ['Least screen time wins', 'The most focused takes the stakes. Settle up in the app.']];
+    return `<section class="login landing">${wordmark('big')}
+      <h1>Lock in.<br>Study and win.</h1>
+      <p class="lead">Study with friends, stay off your phone, and the most focused one wins the stakes.</p>
+      <ol class="land-steps">${steps.map(([t, d], i) => `<li><span class="step-num">${i + 1}</span><span class="grow"><strong>${t}</strong><span class="caption">${d}</span></span></li>`).join('')}</ol>
+      <div class="land-choices">
+        <button type="button" class="choice-card new" data-action="startPath" data-path="new"><span class="caption">New here?</span><strong>Get started</strong>${icon('chev')}</button>
+        <button type="button" class="choice-card again" data-action="startPath" data-path="returning"><span class="caption">Locking in again?</span><strong>Let’s go</strong>${icon('chev')}</button>
+      </div></section>`;
+  }
   function login() {
-    return `<section class="login">${wordmark('big')}
+    return `<section class="login">${env.mode === 'demoOnly' ? `<button type="button" class="back land-back" data-action="toLanding">${icon('back')}Back</button>` : ''}${wordmark('big')}${env.mode === 'demoOnly' ? `<p class="caption path-tag">${state.returning ? 'Welcome back' : 'New here'}</p>` : ''}
       ${env.mode === 'demoOnly' ? '' : '<h1>Lock in. Study and win.</h1>'}
       ${state.invited ? `<p class="invite-note">${coin('sm')} A friend invited you to a lock-in. Sign in to see it.</p>` : ''}
       ${env.mode === 'demoOnly' ? `<form id="nameForm" class="card form signin" novalidate><label for="demoName">What does your crew call you?</label><input id="demoName" name="name" maxlength="24" autocomplete="given-name" autocapitalize="words" placeholder="Your first name" value="${esc(store.get(NAME_KEY) || '')}" required><button class="btn primary wide" type="submit">Let’s lock in with friends</button></form>`
@@ -1075,6 +1105,7 @@ function startApp(env) {
     const item = (label, action, ic, extra = '', note = '') => `<button type="button" class="menu-item" data-action="${action}" ${extra}>${icon(ic)}<span class="grow">${label}${note ? `<span class="caption">${note}</span>` : ''}</span>${icon('chev', 'muted')}</button>`;
     return `<section class="profile-head">${avatar(myName(), 'lg')}<div><h1>${esc(myName())}</h1><p class="muted">${esc(prof.email || state.user.email || (state.demo ? 'Demo account' : ''))}</p></div></section>
       ${env.features?.pass !== false && state.demo ? (() => { const f = prof.passFriend; if (!prof.pass) return `<section class="pass-card">${coin('lg')}<div class="grow"><strong>School-year pass</strong><span>$39.99 for you + a friend, 2 semesters. Needed to start or join a lock-in.</span></div>${btn('Get it', 'openPass', 'gold small')}</section>`;
+        if (prof.passRole === 'buyer' && f.status === 'redeemed') return `<section class="pass-card has">${coin('lg')}<div class="grow"><strong>School-year pass · you + ${esc(first(f.name))}</strong><span>Active for 2 semesters.</span></div></section>`;
         return prof.passRole === 'invitee' ? `<section class="pass-card has">${coin('lg')}<div class="grow"><strong>School-year pass · shared with ${esc(first(f.name))}</strong><span>Active for 2 semesters. Your $20 half is in Settle up.</span></div></section>`
           : `<section class="pass-card has">${coin('lg')}<div class="grow"><strong>School-year pass · you + ${esc(first(f.name))}</strong><span>Active for 2 semesters. Invite sent to ${esc(f.email)}, not used yet.</span></div><div class="row-btns">${btn('Resend invite', 'resendInvite', 'secondary small')}${btn('Invite someone else', 'swapInvite', 'ghost small')}</div></section>`; })() : ''}
       <div class="menu">${item('Set up your phone', 'go', 'phone', 'data-page="setup"', prof.lastDataAt ? 'Last data ' + stamp(prof.lastDataAt) : 'Needed before your first lock-in')}
@@ -1172,7 +1203,7 @@ function startApp(env) {
   function go(page) { state.page = page; state.error = ''; if (page !== 'collector') state.collector = state.collector && page === 'setup' ? null : state.collector; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
   function toast(msg) { const el = document.querySelector('#toast'); if (!el) return; el.textContent = msg; el.className = 'show'; clearTimeout(toast.t); toast.t = setTimeout(() => el.className = '', 3500); }
   async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast('Couldn’t copy. Select the text and copy it instead.'); } }
-  function enterDemo(name) { state.demoApi = createDemo(typeof name === 'string' ? name : ''); state.demo = true; state.user = state.demoApi.user; state.data = state.demoApi.snapshot(); state.page = 'home'; state.potId = null; state.error = ''; store.set(SEEN_KEY, '1'); render(); window.scrollTo(0, 0); }
+  function enterDemo(name, opts) { state.demoApi = createDemo(typeof name === 'string' ? name : '', opts); state.demo = true; state.user = state.demoApi.user; state.data = state.demoApi.snapshot(); state.page = 'home'; state.potId = null; state.error = ''; store.set(SEEN_KEY, '1'); render(); window.scrollTo(0, 0); }
   function startCreate() {
     if (owes().length) { const f = state.data.profile.passFriend, passDebt = state.data.profile.passRole === 'invitee' && owes().some(b => b.uid === f?.uid); state.error = ''; go('settle'); toast(passDebt ? `Settle your $20 pass share with ${first(f.name)} first, then start your own lock-in.` : 'Settle up first, then start your next lock-in.'); return; }
     state.draft = newDraft(); state.step = 1; go('create');
@@ -1193,7 +1224,9 @@ function startApp(env) {
       go: () => go(el.dataset.page), exNext: () => moveSlide(1), exGo: () => { state.slide = +el.dataset.i; render(); }, exSkip: finishExplainer, exDone: finishExplainer,
       exReplay: () => { state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = 'explainer'; render(); window.scrollTo(0, 0); },
       tryApp: () => { state.tryMinutes += 3; state.tryApp = el.dataset.app; render(); },
-      demo: () => enterDemo(), demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
+      demo: () => enterDemo(), startPath: () => { state.returning = el.dataset.path === 'returning'; state.error = ''; state.page = 'login'; render(); window.scrollTo(0, 0); root.querySelector('#demoName')?.focus(); },
+      toLanding: () => { state.error = ''; state.page = 'landing'; render(); window.scrollTo(0, 0); },
+      demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = env.mode === 'demoOnly' ? 'landing' : 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
       exitDemo: () => { state.demo = false; state.demoApi = null; state.user = env.auth?.currentUser() || null; state.data = null; state.page = 'home'; render(); if (state.user) work(() => refresh()); },
       demoAdvance: () => { state.demoApi.advance(state.potId); state.data = state.demoApi.snapshot(); render(); },
       closeModal: () => { state.modal = null; render(); }, paywallSkip: () => go('home'), openPass: () => go('paywall'), paywallMode: () => { state.paywallMode = el.dataset.mode; state.error = ''; render(); root.querySelector(state.paywallMode === 'code' ? '#inviteCode' : '#friendEmail')?.focus(); },
@@ -1249,7 +1282,7 @@ function startApp(env) {
       if (!state.error) { state.step = 2; window.scrollTo(0, 0); }
       render(); return;
     }
-    if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n); state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = 'explainer'; render(); window.scrollTo(0, 0); return; }
+    if (f.id === 'nameForm') { const n = String(new FormData(f).get('name') || '').trim(); if (!n) { state.error = 'Type your name to sign in.'; render(); root.querySelector('#demoName')?.focus(); return; } store.set(NAME_KEY, n); state.error = ''; enterDemo(n, { returning: state.returning }); state.slide = 0; state.tryMinutes = 0; state.tryApp = null; state.page = state.returning ? 'home' : 'explainer'; render(); window.scrollTo(0, 0); return; }
     if (f.id === 'passForm' || f.id === 'inviteForm' || f.id === 'swapForm') {
       const fd = new FormData(f);
       await work(async () => {
