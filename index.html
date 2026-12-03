@@ -573,9 +573,13 @@ function createDemo(name, opts = {}) {
     return structuredClone({ profile: db.profile, pots, wallet: wallet(), emailReady: db.emailReady, isAdmin: false });
   }
 
+  // A friend in a lock-in who is also your pass buddy is the same person in Settle up.
+  const fuid = (m, i, p) => { const f = db.profile.passFriend; return f && m.name.toLowerCase() === f.name.toLowerCase() ? f.uid : 'demo-f' + i + '-' + p.id.slice(-4); };
   function finish(p) {
     const plan = p.plan || {};
-    p.members.forEach((m, i) => { m.finalReceived = true; m.totalMs = (plan[m.uid] ?? (m.uid === ME.uid ? 14 : 20 + i * 13)) * MIN; });
+    // Lock-ins you start in the demo take turns: the first ends in a loss (you scroll the most), the next a win, and so on.
+    const lose = !Object.keys(plan).length && (db.played = (db.played || 0) + 1) % 2 === 1;
+    p.members.forEach((m, i) => { m.finalReceived = true; m.totalMs = (plan[m.uid] ?? (m.uid === ME.uid ? (lose ? 20 + p.members.length * 13 + 9 : 14) : 20 + i * 13)) * MIN; });
     const me = p.members.find(m => m.uid === ME.uid);
     if (me) { const t = me.totalMs; me.totals = { TikTok: Math.round(t * 0.45), Instagram: Math.round(t * 0.3), Snapchat: Math.round(t * 0.1), X: Math.round(t * 0.1), Mail: t - Math.round(t * 0.45) - Math.round(t * 0.3) - 2 * Math.round(t * 0.1) }; }
     p.results = score(p); p.phase = 'finished'; p.end = Math.min(p.end, Date.now());
@@ -583,7 +587,7 @@ function createDemo(name, opts = {}) {
     db.ledger.push(...book(p, p.end).map(e => ({ ...e, sim: !mine(e) })));
   }
   function start(p) {
-    p.members.forEach((m, i) => { if (!m.uid) m.uid = 'demo-f' + i + '-' + p.id.slice(-4); m.initialReceived = true; m.contribution = Math.floor(p.targetPot / p.members.length); });
+    p.members.forEach((m, i) => { if (!m.uid) m.uid = fuid(m, i, p); m.initialReceived = true; m.contribution = Math.floor(p.targetPot / p.members.length); });
     p.phase = 'running'; p.start = Date.now(); p.joinUntil = Math.min(p.joinUntil, Date.now());
   }
   function advance(id) {
@@ -599,7 +603,7 @@ function createDemo(name, opts = {}) {
     let changed = false;
     for (const p of db.pots) {
       if (p.phase === 'enrolling') {
-        p.members.forEach((m, i) => { if (!m.initialReceived && m.uid !== ME.uid && t >= p.createdAt + (i + 1) * 5000) { m.uid = 'demo-f' + i + '-' + p.id.slice(-4); m.initialReceived = true; changed = true; } });
+        p.members.forEach((m, i) => { if (!m.initialReceived && m.uid !== ME.uid && t >= p.createdAt + (i + 1) * 5000) { m.uid = fuid(m, i, p); m.initialReceived = true; changed = true; } });
         if (t >= p.joinUntil) { start(p); changed = true; }
       } else if (p.phase === 'running' && t >= p.end) { finish(p); changed = true; }
     }
