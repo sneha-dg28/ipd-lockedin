@@ -230,6 +230,41 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--greenbac
 .your-result{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;max-width:420px;padding:16px;border-radius:var(--r-md);background:var(--grad-light)}
 .your-result strong{font:700 40px/1.1 var(--font-display);color:var(--seal)}
 .your-result.neg{background:var(--copper-soft)}.your-result.neg strong{color:var(--copper)}
+/* win / lose reveal */
+.your-result{position:relative}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:65;overflow:hidden}
+.confetti{position:absolute;top:-24px;border-radius:2px;opacity:0;animation:conf var(--d) var(--dl) cubic-bezier(.25,.5,.45,1) forwards}
+.rain-coin{position:absolute;top:-50px;opacity:0;animation:conf var(--d) var(--dl) cubic-bezier(.45,.05,.7,.4) forwards}
+@keyframes conf{0%{opacity:1;transform:translate(0,0) rotate(0)}85%{opacity:1}100%{opacity:0;transform:translate(var(--x),112vh) rotate(var(--r))}}
+.fx-banner{position:absolute;top:28%;left:50%;transform:translate(-50%,-50%);font:800 clamp(44px,13vw,64px)/1 var(--font-display);white-space:nowrap;opacity:0}
+.fx-banner.win{color:#fff;text-shadow:0 0 24px #f4a241,0 0 48px #f4a24199,0 5px 0 #b8681a;animation:winbanner 2.8s 1.5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes winbanner{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-12deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.25) rotate(4deg)}28%{transform:translate(-50%,-50%) scale(.95) rotate(-2deg)}38%{transform:translate(-50%,-50%) scale(1.06) rotate(0)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(1.1)}}
+.results.won.reveal .your-result{animation:fade .5s 1.9s both,winpop .7s 1.9s cubic-bezier(.3,1.6,.5,1) both,shimmer 1.6s 2.4s ease-in-out 3}
+.results.won.reveal .your-result strong{animation:glow 1.2s 2.2s ease-in-out 4}
+@keyframes winpop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:none}}
+@keyframes shimmer{50%{box-shadow:0 0 0 3px #f4a241,0 0 34px #f4a24188}}
+@keyframes glow{50%{text-shadow:0 0 18px #f4a241,0 0 36px #f4a241aa;transform:scale(1.08)}}
+.results.won.reveal .crown{animation:drop .6s 1.5s cubic-bezier(.3,1.6,.5,1) both,spinc 1s 2.1s ease-in-out 3}
+@keyframes spinc{50%{transform:rotateY(180deg) scale(1.2)}}
+.fx-banner.lose{color:#9aa39a;text-shadow:0 4px 0 #0006;animation:oof 3s 1.6s ease-in both}
+@keyframes oof{0%{opacity:0;transform:translate(-50%,-80%)}15%{opacity:1;transform:translate(-50%,-50%)}45%{transform:translate(-50%,-44%) rotate(-6deg)}70%{opacity:1;transform:translate(-50%,-30%) rotate(-12deg)}100%{opacity:0;transform:translate(-50%,20%) rotate(-18deg)}}
+.results.lost.reveal .podium{animation:greyout 1.4s 1.7s ease forwards}
+@keyframes greyout{to{filter:grayscale(1) brightness(.7)}}
+.results.lost.reveal .your-result{animation:fade .5s 1.9s both,sadshake .6s 2.3s ease-in-out both}
+.results.lost.reveal .your-result strong{display:inline-block;animation:droop 1.2s 2.6s ease-in both}
+@keyframes sadshake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes droop{to{transform:translateY(4px) rotate(-4deg);opacity:.75}}
+.rain-cloud{position:absolute;top:-34px;left:50%;width:96px;height:40px;transform:translateX(-50%);opacity:0;animation:cloudin .8s 2.1s ease both}
+.rain-cloud i{position:absolute;inset:auto 0 0 0;height:26px;border-radius:20px;background:#8f969c;box-shadow:inset 0 -4px 0 #6f767c}
+.rain-cloud i::before,.rain-cloud i::after{content:"";position:absolute;border-radius:50%;background:#8f969c}
+.rain-cloud i::before{width:40px;height:40px;left:14px;top:-20px}.rain-cloud i::after{width:30px;height:30px;left:46px;top:-13px}
+.rain-cloud .drop{position:absolute;top:36px;width:3px;height:12px;border-radius:3px;background:#9cc3e6;opacity:0;animation:drip .8s linear 6}
+.drop.d1{left:16px;animation-delay:2.7s}.drop.d2{left:34px;animation-delay:2.95s}.drop.d3{left:50px;animation-delay:2.8s}.drop.d4{left:66px;animation-delay:3.1s}.drop.d5{left:80px;animation-delay:2.85s}
+@keyframes cloudin{from{opacity:0;transform:translate(-50%,-20px)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes drip{0%{opacity:0;transform:translateY(0)}15%{opacity:1}100%{opacity:0;transform:translateY(46px)}}
+.roll-coin{position:absolute;--s:26px;left:calc(50% - 13px);bottom:12px;opacity:0;animation:rollaway 1.6s 2.4s cubic-bezier(.5,0,.8,.6) both}
+@keyframes rollaway{0%{opacity:1;transform:none}100%{opacity:0;transform:translateX(220px) rotate(720deg)}}
+.results.lost:not(.reveal) .rain-cloud,.results.lost:not(.reveal) .roll-coin{display:none}
 .usage{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.usage:last-child{border:0}
 
 /* settle */
@@ -1038,9 +1073,15 @@ function startApp(env) {
     const revealed = (store.get(REVEALED_KEY) || '').split(',').includes(p.id);
     if (!revealed) setTimeout(() => store.set(REVEALED_KEY, [...(store.get(REVEALED_KEY) || '').split(',').filter(Boolean), p.id].slice(-40).join(',')), 2500);
     const head = mine?.rank === 1 ? 'You were the most locked in.' : net > 0 ? 'You finished in the money.' : net < 0 ? 'Not your day. Next time.' : 'You broke even.';
-    return `<section class="results ${revealed ? '' : 'reveal'}"><span class="caption">${esc(p.name)} · ${stamp(p.end)}</span><h1>${head}</h1>
+    // First reveal only: a confetti-and-coins party for a win, a little rain cloud for a loss.
+    const mood = !mine || revealed ? '' : net > 0 || mine.rank === 1 ? 'won' : net < 0 ? 'lost' : '';
+    const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+    const CONF = ['#f4a241', '#ffd36b', '#a5c39e', '#ffffff', '#57854d', '#e8c497'];
+    const fx = mood === 'won' ? `<div class="fx" aria-hidden="true">${Array.from({ length: 70 }, (_, i) => `<i class="confetti" style="left:${rnd(0, 100)}%;background:${CONF[i % CONF.length]};--x:${rnd(-80, 80)}px;--r:${rnd(-720, 720)}deg;--d:${rnd(2.2, 3.6)}s;--dl:${rnd(1.5, 2.6)}s;width:${rnd(6, 11)}px;height:${rnd(9, 16)}px"></i>`).join('')}${Array.from({ length: 16 }, () => `<span class="coin rain-coin" style="left:${rnd(4, 92)}%;--x:${rnd(-40, 40)}px;--r:${rnd(-540, 540)}deg;--d:${rnd(1.8, 2.8)}s;--dl:${rnd(1.6, 2.8)}s;--s:${rnd(22, 38)}px"></span>`).join('')}<div class="fx-banner win">You won!</div></div>`
+      : mood === 'lost' ? `<div class="fx" aria-hidden="true"><div class="fx-banner lose">Oof.</div></div>` : '';
+    return `<section class="results ${revealed ? '' : 'reveal'} ${mood}">${fx}<span class="caption">${esc(p.name)} · ${stamp(p.end)}</span><h1>${head}</h1>
       <div class="podium big">${top.map((r, i) => r ? `<div class="step s${[2, 1, 3][i]}">${r.rank === 1 ? coin('crown') : ''}${avatar(r.name)}<span class="pname">${esc(first(r.name))}${r.uid === me() ? ' (you)' : ''}</span><span class="caption">${mins(r.totalMs)}</span><b>${ord(r.rank)}</b></div>` : '<div class="step empty-step"></div>').join('')}</div>
-      ${mine ? `<div class="your-result ${net < 0 ? 'neg' : 'pos'}"><span>Your result</span><strong>${signed(net)}</strong><span class="caption">${mins(mine.totalMs)} on your five apps</span></div>` : ''}</section>
+      ${mine ? `<div class="your-result ${net < 0 ? 'neg' : 'pos'}">${mood === 'lost' ? `<span class="rain-cloud" aria-hidden="true"><i></i><b class="drop d1"></b><b class="drop d2"></b><b class="drop d3"></b><b class="drop d4"></b><b class="drop d5"></b></span><span class="coin roll-coin" aria-hidden="true"></span>` : ''}<span>Your result</span><strong>${signed(net)}</strong><span class="caption">${mins(mine.totalMs)} on your five apps</span></div>` : ''}</section>
       <section class="card"><h2>Leaderboard</h2><div class="list tight">${rows.map(r => { const m = p.members.find(x => x.uid === r.uid), d = r.payout - (m?.contribution || 0); return `<div class="member ${r.uid === me() ? 'self' : ''}"><span class="rank">${r.rank}</span>${avatar(r.name)}<div class="grow"><strong>${esc(r.name)}</strong><span class="caption">${mins(r.totalMs)}</span></div><strong class="${d < 0 ? 'owe' : d > 0 ? 'seal' : ''}">${signed(d)}</strong></div>`; }).join('')}</div></section>
       ${self?.totals ? `<section class="card"><h2>Where your minutes went</h2><p class="caption">Only you can see this.</p>${Object.entries(self.totals).sort((a, b) => b[1] - a[1]).map(([a, ms]) => `<div class="usage">${APPS.includes(a) ? appIcon(a) : ''}<span class="grow">${esc(a)}</span><strong>${mins(ms)}</strong></div>`).join('')}</section>` : ''}
       ${tracker(p)}
@@ -1227,7 +1268,7 @@ function startApp(env) {
       tryApp: () => { state.tryMinutes += 3; state.tryApp = el.dataset.app; render(); },
       demo: () => enterDemo(), startPath: () => { state.returning = el.dataset.path === 'returning'; state.error = ''; state.page = 'login'; render(); window.scrollTo(0, 0); root.querySelector('#demoName')?.focus(); },
       toLanding: () => { state.error = ''; state.page = 'landing'; render(); window.scrollTo(0, 0); },
-      demoReset: () => { state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = env.mode === 'demoOnly' ? 'landing' : 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
+      demoReset: () => { store.set(REVEALED_KEY, ''); state.demo = false; state.demoApi = null; state.user = null; state.data = null; state.page = env.mode === 'demoOnly' ? 'landing' : 'login'; state.openHist.clear(); render(); window.scrollTo(0, 0); },
       exitDemo: () => { state.demo = false; state.demoApi = null; state.user = env.auth?.currentUser() || null; state.data = null; state.page = 'home'; render(); if (state.user) work(() => refresh()); },
       demoAdvance: () => { state.demoApi.advance(state.potId); state.data = state.demoApi.snapshot(); render(); },
       closeModal: () => { state.modal = null; render(); }, paywallSkip: () => go('home'), openPass: () => go('paywall'), paywallMode: () => { state.paywallMode = el.dataset.mode; state.error = ''; render(); root.querySelector(state.paywallMode === 'code' ? '#inviteCode' : '#friendEmail')?.focus(); },
